@@ -46,6 +46,20 @@ describe("Parse", () => {
         expect(() => parse(selector)).toThrow(Error);
     });
 
+    it("should not start a name with a brace", () => {
+        expect(() => parse("{x")).toThrow(Error);
+        expect(() => parse(".sandbox }body{background:red}x")).toThrow(
+            "Unmatched selector: }body{background:red}x",
+        );
+    });
+
+    it("should not start a name with an at sign", () => {
+        expect(() => parse("@media")).toThrow(Error);
+        expect(parse(String.raw`\@media`)).toEqual([
+            [{ name: "@media", namespace: null, type: "tag" }],
+        ]);
+    });
+
     it("should ignore comments", () => {
         expect(parse("/* comment1 */ /**/ foo /*comment2*/")).toEqual([
             [{ name: "foo", namespace: null, type: "tag" }],
