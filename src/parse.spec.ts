@@ -60,6 +60,20 @@ describe("Parse", () => {
         ]);
     });
 
+    it("should not continue a compound with an opening parenthesis", () => {
+        expect(() => parse("div(x")).toThrow("Unmatched selector: (x");
+        expect(parse(String.raw`div\(x`)).toEqual([
+            [{ name: "div(x", namespace: null, type: "tag" }],
+        ]);
+    });
+
+    it("should not start a name with an opening parenthesis", () => {
+        expect(() => parse("ns|(x")).toThrow("Expected name, found |(x");
+        expect(parse(String.raw`ns|\(x`)).toEqual([
+            [{ name: "(x", namespace: "ns", type: "tag" }],
+        ]);
+    });
+
     it("should ignore comments", () => {
         expect(parse("/* comment1 */ /**/ foo /*comment2*/")).toEqual([
             [{ name: "foo", namespace: null, type: "tag" }],
