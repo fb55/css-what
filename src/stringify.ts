@@ -41,6 +41,10 @@ const charsToEscapeInName = new Set(
         "}",
     ].map((c) => c.charCodeAt(0)),
 );
+// A raw U+0080 to U+00AF after the first character can end a name early.
+for (let code = 0x80; code < 0xb0; code++) {
+    charsToEscapeInName.add(code);
+}
 const pseudosWithNumericArguments = new Set([
     "nth-child",
     "nth-last-child",
