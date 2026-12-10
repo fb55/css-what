@@ -128,6 +128,26 @@ function unescapeCSS(cssString: string) {
     return cssString.replace(reEscape, funescape);
 }
 
+/**
+ * Inside a string, a backslash followed by a newline is consumed and adds
+ * nothing (CSS Syntax 3, §4.3.5). Preprocessing (§3.3) turns CR, FF and CRLF
+ * into a newline, so all of them count. Other escapes match `reEscape`.
+ */
+const reStringEscape = new RegExp(
+    String.raw`\\(?:\r\n|[\n\f\r])|${reEscape.source}`,
+    reEscape.flags,
+);
+
+function unescapeCSSString(cssString: string) {
+    return cssString.replace(
+        reStringEscape,
+        (match, escaped?: string, escapedWhitespace?: string) =>
+            escaped === undefined
+                ? ""
+                : funescape(match, escaped, escapedWhitespace),
+    );
+}
+
 function isQuote(c: number): boolean {
     return c === CharCode.SingleQuote || c === CharCode.DoubleQuote;
 }
@@ -442,7 +462,7 @@ function parseSelector(
                             throw new Error("Attribute value didn't end");
                         }
 
-                        value = unescapeCSS(
+                        value = unescapeCSSString(
                             selector.slice(sectionStart, selectorIndex),
                         );
                         selectorIndex += 1;

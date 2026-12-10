@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tests } from "./__fixtures__/tests.js";
 import { parse } from "./parse.js";
-import { SelectorType } from "./types.js";
+import {
+    AttributeAction,
+    IgnoreCaseMode,
+    type Selector,
+    SelectorType,
+} from "./types.js";
 
 const broken = [
     "[",
@@ -115,4 +120,79 @@ describe("Parse", () => {
             `Missing closing parenthesis in :has (${selector})`,
         );
     });
+});
+
+const attribute = (value: string): Selector[][] => [
+    [
+        {
+            type: SelectorType.Attribute,
+            namespace: null,
+            action: AttributeAction.Equals,
+            name: "title",
+            value,
+            ignoreCase: IgnoreCaseMode.Unknown,
+        },
+    ],
+];
+
+const quotes = [
+    ["double", '"'],
+    ["single", "'"],
+];
+
+describe("Escapes in quoted attribute values", () => {
+    /*
+     * CSS Syntax 3 §4.3.5: a backslash followed by a newline is consumed and
+     * adds nothing. Preprocessing (§3.3) turns CR, FF and CRLF into a newline.
+     */
+    const newlines = [
+        ["LF", "\n"],
+        ["CRLF", "\r\n"],
+        ["CR", "\r"],
+        ["FF", "\f"],
+    ];
+
+    it.each(
+        quotes.flatMap(([style, quote]) =>
+            newlines.map(([newline, chars]) => [newline, style, quote, chars]),
+        ),
+    )(
+        "should drop an escaped %s in %s-quoted values",
+        (_newline, _style, quote, chars) => {
+            expect(parse(`[title=${quote}a\\${chars}b${quote}]`)).toStrictEqual(
+                attribute("ab"),
+            );
+        },
+    );
+
+    const escapes = [
+        ["an escaped backslash before a newline", "a\\\\\nb", "a\\\nb"],
+        [
+            "an escaped backslash before an escaped newline",
+            "a\\\\\\\nb",
+            String.raw`a\b`,
+        ],
+        ["an escaped double quote", String.raw`a\"b`, 'a"b'],
+        ["a hex escape", String.raw`\41 b`, "Ab"],
+        ["an escaped space", String.raw`a\ b`, "a b"],
+    ];
+
+    it.each(
+        quotes.flatMap(([style, quote]) =>
+            escapes.map(([description, content, value]) => [
+                description,
+                style,
+                quote,
+                content,
+                value,
+            ]),
+        ),
+    )(
+        "should decode %s in %s-quoted values",
+        (_description, _style, quote, content, value) => {
+            expect(parse(`[title=${quote}${content}${quote}]`)).toStrictEqual(
+                attribute(value),
+            );
+        },
+    );
 });

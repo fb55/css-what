@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tests } from "./__fixtures__/tests.js";
 import { parse, stringify } from "./index.js";
-import { type Selector, SelectorType } from "./types.js";
+import {
+    AttributeAction,
+    IgnoreCaseMode,
+    type Selector,
+    SelectorType,
+} from "./types.js";
 
 describe("Stringify & re-parse", () => {
     it.each(tests)("%s", (_selector, expected) => {
@@ -90,5 +95,23 @@ describe("Stringify round-trips special characters in identifiers", () => {
         const original = parse(selector);
         const roundTripped = parse(stringify(original));
         expect(roundTripped).toStrictEqual(original);
+    });
+});
+
+describe("Stringify round-trips quoted attribute values", () => {
+    it("should keep a backslash followed by a newline", () => {
+        const original: Selector[][] = [
+            [
+                {
+                    type: SelectorType.Attribute,
+                    namespace: null,
+                    action: AttributeAction.Equals,
+                    name: "title",
+                    value: "a\\\nb",
+                    ignoreCase: IgnoreCaseMode.Unknown,
+                },
+            ],
+        ];
+        expect(parse(stringify(original))).toStrictEqual(original);
     });
 });
