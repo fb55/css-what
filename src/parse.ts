@@ -604,8 +604,11 @@ function parseSelector(
 
                     selectorIndex = endIndex + 2;
 
-                    // Remove leading whitespace
-                    if (tokens.length === 0) {
+                    // Remove whitespace at the start or after a traversal
+                    if (
+                        tokens.length === 0 ||
+                        isTraversal(tokens[tokens.length - 1])
+                    ) {
                         stripWhitespace(0);
                     }
 
