@@ -8,9 +8,14 @@ import {
     type TraversalType,
 } from "./types.js";
 
-// eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
-const reName = /^[^#\\{}@(]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\u00B0-\uFFFF-])+/;
-const reEscape = /\\([\da-f]{1,6}\s?|(\s)|.)/gi;
+/*
+ * A hex escape consumes one whitespace after it (CSS Syntax 3, §4.3.7).
+ * Preprocessing (§3.3) turns CRLF into one newline, so both are consumed.
+ */
+const reName =
+    // eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
+    /^[^#\\{}@(]?(?:\\(?:[\da-f]{1,6}(?:\r\n|\s)?|.)|[\w\u00B0-\uFFFF-])+/;
+const reEscape = /\\([\da-f]{1,6}(?:\r\n|\s)?|(\s)|.)/gi;
 
 const enum CharCode {
     LeftParenthesis = 40,
