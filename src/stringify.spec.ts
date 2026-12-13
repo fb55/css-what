@@ -71,10 +71,46 @@ describe("Stringify CSS spec compliance", () => {
 });
 
 describe("Stringify pseudo-class arguments", () => {
-    it.each([":nth-child(1)", ":nth-child(-1)"])(
-        "preserves the numeric argument in %s",
-        (selector) => expect(stringify(parse(selector))).toBe(selector),
+    it.each([
+        ":nth-child(1)",
+        ":nth-child(-1)",
+        ":nth-col(2n+1)",
+        ":nth-col(-1)",
+        ":nth-last-col(1)",
+        ":nth-last-col(-2n+3)",
+    ])("preserves the numeric argument in %s", (selector) =>
+        expect(stringify(parse(selector))).toBe(selector),
     );
+
+    it("preserves numeric arguments for uppercase An+B pseudo names", () => {
+        const ast: Selector[][] = [
+            [{ type: SelectorType.Pseudo, name: "NTH-COL", data: "2n+1" }],
+        ];
+        expect(stringify(ast)).toBe(":NTH-COL(2n+1)");
+    });
+});
+
+describe("Stringify quoted attribute values", () => {
+    it.each([
+        '[data-id="123"]',
+        '[tabindex="-1"]',
+        '[data-sign="-"]',
+        '[id="0"]',
+        '[data-num^="1" i]',
+        '[data-neg$="-2" s]',
+    ])("does not apply identifier digit/hyphen escaping to %s", (selector) => {
+        const parsed = parse(selector);
+        expect(stringify(parsed)).toBe(selector);
+        expect(parse(stringify(parsed))).toStrictEqual(parsed);
+    });
+
+    it("still escapes quotes, backslashes, and control characters in digit-leading attribute values", () => {
+        const parsed = parse(String.raw`[data-val="1\"2\\3\1 \a \7f "]`);
+        expect(stringify(parsed)).toBe(
+            String.raw`[data-val="1\"2\\3\1 \a \7f "]`,
+        );
+        expect(parse(stringify(parsed))).toStrictEqual(parsed);
+    });
 });
 
 describe("Stringify round-trips special characters in identifiers", () => {
