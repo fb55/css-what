@@ -8,9 +8,14 @@ import {
     type TraversalType,
 } from "./types.js";
 
-// eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
-const reName = /^[^#\\{}@(]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\u00B0-\uFFFF-])+/;
-const reEscape = /\\([\da-f]{1,6}\s?|(\s)|.)/gi;
+/*
+ * A hex escape consumes one whitespace after it (CSS Syntax 3, §4.3.7).
+ * Preprocessing (§3.3) turns CRLF into one newline, so both are consumed.
+ */
+const reName =
+    // eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
+    /^[^#\\{}@(]?(?:\\(?:[\da-f]{1,6}(?:\r\n|\s)?|.)|[\w\u00B0-\uFFFF-])+/;
+const reEscape = /\\([\da-f]{1,6}(?:\r\n|\s)?|(\s)|.)/gi;
 
 const enum CharCode {
     LeftParenthesis = 40,
@@ -126,6 +131,26 @@ function funescape(_: string, escaped: string, escapedWhitespace?: string) {
 function unescapeCSS(cssString: string) {
     // eslint-disable-next-line unicorn/no-unsafe-string-replacement -- replacement is a function, not a string with `$` patterns; this is safe
     return cssString.replace(reEscape, funescape);
+}
+
+/**
+ * Inside a string, a backslash followed by a newline is consumed and adds
+ * nothing (CSS Syntax 3, §4.3.5). Preprocessing (§3.3) turns CR, FF and CRLF
+ * into a newline, so all of them count. Other escapes match `reEscape`.
+ */
+const reStringEscape = new RegExp(
+    String.raw`\\(?:\r\n|[\n\f\r])|${reEscape.source}`,
+    reEscape.flags,
+);
+
+function unescapeCSSString(cssString: string) {
+    return cssString.replace(
+        reStringEscape,
+        (match, escaped?: string, escapedWhitespace?: string) =>
+            escaped === undefined
+                ? ""
+                : funescape(match, escaped, escapedWhitespace),
+    );
 }
 
 function isQuote(c: number): boolean {
@@ -442,7 +467,7 @@ function parseSelector(
                             throw new Error("Attribute value didn't end");
                         }
 
-                        value = unescapeCSS(
+                        value = unescapeCSSString(
                             selector.slice(sectionStart, selectorIndex),
                         );
                         selectorIndex += 1;
