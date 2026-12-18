@@ -46,6 +46,8 @@ const pseudosWithNumericArguments = new Set([
     "nth-last-child",
     "nth-of-type",
     "nth-last-of-type",
+    "nth-col",
+    "nth-last-col",
 ]);
 
 /**
@@ -145,7 +147,9 @@ function stringifyToken(
                       ? `(${escapeName(
                             token.data,
                             charsToEscapeInPseudoValue,
-                            !pseudosWithNumericArguments.has(token.name),
+                            !pseudosWithNumericArguments.has(
+                                token.name.toLowerCase(),
+                            ),
                         )})`
                       : "("
             }`;
@@ -178,6 +182,7 @@ function stringifyToken(
             return `[${name}${getActionValue(token.action)}="${escapeName(
                 token.value,
                 charsToEscapeInAttributeValue,
+                false,
             )}"${
                 token.ignoreCase === null ? "" : token.ignoreCase ? " i" : " s"
             }]`;
