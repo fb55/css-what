@@ -799,6 +799,19 @@ describe("Parse", () => {
         });
 
         it.each([
+            [":is(a)b", ":is(a)/**/b"],
+            [":is(:where(a,??)b,c)", ":is(:where(a)/**/b,c)"],
+        ])(
+            "should close the forgiving list before a name in %s",
+            (selector, expected) => {
+                expect(() => parse(selector)).toThrow(Error);
+                expect(parse(selector, { forgiving: true })).toStrictEqual(
+                    parse(expected),
+                );
+            },
+        );
+
+        it.each([
             [":is(ol,:not(a,??),li).tail", ":is(ol,li).tail"],
             [
                 ":is(ol,:not(:where(ul,??)),li).tail",

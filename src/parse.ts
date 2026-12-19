@@ -1157,7 +1157,14 @@ function parseSelector(
                             // eslint-disable-next-line unicorn/no-break-in-nested-loop
                             break;
                         }
-                    } else if (reName.test(selector.slice(selectorIndex))) {
+                    } else if (
+                        // Recovery stops at this ")" even if reName matches ")b".
+                        !(
+                            isForgivingList &&
+                            firstChar === CharCode.RightParenthesis
+                        ) &&
+                        reName.test(selector.slice(selectorIndex))
+                    ) {
                         name = getSelectorName(0);
                     } else if (
                         stack.length > 0 &&
