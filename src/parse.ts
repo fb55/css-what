@@ -571,8 +571,6 @@ function parseSelector(
                                 data = data.slice(1, -1);
                             }
                         }
-
-                        data = unescapeCSS(data);
                     }
                 }
 
