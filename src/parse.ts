@@ -8,10 +8,7 @@ import {
     type TraversalType,
 } from "./types.js";
 
-/*
- * A hex escape consumes one whitespace after it (CSS Syntax 3, §4.3.7).
- * Preprocessing (§3.3) turns CRLF into one newline, so both are consumed.
- */
+// A hex escape consumes one whitespace after it; a CRLF counts as one.
 const reName =
     // eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
     /^[^#\\{}@(]?(?:\\(?:[\da-f]{1,6}(?:\r\n|\s)?|.)|[\w\u00B0-\uFFFF-])+/;
@@ -134,9 +131,8 @@ function unescapeCSS(cssString: string) {
 }
 
 /**
- * Inside a string, a backslash followed by a newline is consumed and adds
- * nothing (CSS Syntax 3, §4.3.5). Preprocessing (§3.3) turns CR, FF and CRLF
- * into a newline, so all of them count. Other escapes match `reEscape`.
+ * In a string, a backslash before a newline (LF, CRLF, CR or FF) adds nothing.
+ * Other escapes match `reEscape`.
  */
 const reStringEscape = new RegExp(
     String.raw`\\(?:\r\n|[\n\f\r])|${reEscape.source}`,
