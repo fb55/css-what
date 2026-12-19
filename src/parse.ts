@@ -701,21 +701,17 @@ function parseSelector(
         return parent.name;
     }
 
-    for (;;) {
+    while (selectorIndex < selector.length || stack.length > 0) {
         try {
             if (selectorIndex >= selector.length) {
                 if (
                     tokens.length > 0 ||
-                    (!isForgivingList &&
-                        (context.inForgiving || stack.length === 0))
+                    (!isForgivingList && context.inForgiving)
                 ) {
                     finalizeSubselector();
                 }
                 if (context.inForgiving && selectorIndex === selector.length) {
                     context.eofRecovered = true;
-                }
-                if (stack.length === 0) {
-                    return selectorIndex;
                 }
                 const canClose = isForgivingList || context.eofRecovered;
                 const name = restoreParent();
@@ -1242,4 +1238,7 @@ function parseSelector(
             );
         }
     }
+
+    finalizeSubselector();
+    return selectorIndex;
 }
