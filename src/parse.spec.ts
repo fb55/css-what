@@ -155,18 +155,24 @@ describe("Hex escapes followed by a CRLF", () => {
         expect(parse('[title="\\41\r\nb"]')).toStrictEqual(attribute("Ab"));
     });
 
-    it("should consume the CRLF in a class name", () => {
-        expect(parse(".\\41\r\nb")).toStrictEqual([
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Element,
-                    name: "class",
-                    value: "Ab",
-                    ignoreCase: IgnoreCaseMode.QuirksMode,
-                },
-            ],
-        ]);
-    });
+    it.each([
+        ["a digit", String.raw`\41`, "Ab"],
+        ["an uppercase letter", String.raw`\4A`, "Jb"],
+    ])(
+        "should consume the CRLF after a class name escape ending in %s",
+        (_end, hex, value) => {
+            expect(parse(`.${hex}\r\nb`)).toStrictEqual([
+                [
+                    {
+                        type: SelectorType.Attribute,
+                        namespace: null,
+                        action: AttributeAction.Element,
+                        name: "class",
+                        value,
+                        ignoreCase: IgnoreCaseMode.QuirksMode,
+                    },
+                ],
+            ]);
+        },
+    );
 });
