@@ -137,7 +137,6 @@ const attribute = (value: string): Selector[][] => [
 
 describe("Escapes in quoted attribute values", () => {
     it.each([
-        ["LF", "\n"],
         ["CRLF", "\r\n"],
         ["CR", "\r"],
         ["FF", "\f"],
@@ -145,8 +144,10 @@ describe("Escapes in quoted attribute values", () => {
         expect(parse(`[title="a\\${chars}b"]`)).toStrictEqual(attribute("ab"));
     });
 
-    it("should keep a newline after an escaped backslash", () => {
-        expect(parse('[title="a\\\\\nb"]')).toStrictEqual(attribute("a\\\nb"));
+    it("should drop an escaped LF but keep one after an escaped backslash", () => {
+        expect(parse('[title="a\\\nb\\\\\nc"]')).toStrictEqual(
+            attribute("ab\\\nc"),
+        );
     });
 });
 
