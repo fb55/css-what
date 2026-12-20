@@ -662,6 +662,19 @@ export const tests: [
         "pseudo selector data is unescaped once",
     ],
     [
+        String.raw`:contains(\"a\")`,
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "contains",
+                    data: '"a"',
+                },
+            ],
+        ],
+        "pseudo selector with escaped quotes",
+    ],
+    [
         ":icontains('')",
         [
             [

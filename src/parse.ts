@@ -219,9 +219,7 @@ function parseSelector(
                     counter -= 1;
 
                     if (counter === 0) {
-                        return unescapeCSS(
-                            selector.slice(start, selectorIndex++),
-                        );
+                        return selector.slice(start, selectorIndex++);
                     }
 
                     // eslint-disable-next-line unicorn/no-break-in-nested-loop
@@ -518,7 +516,7 @@ function parseSelector(
                         data:
                             selector.charCodeAt(selectorIndex) ===
                             CharCode.LeftParenthesis
-                                ? readValueWithParenthesis()
+                                ? unescapeCSS(readValueWithParenthesis())
                                 : null,
                     });
                     // eslint-disable-next-line unicorn/no-break-in-nested-loop
@@ -571,6 +569,8 @@ function parseSelector(
                                 data = data.slice(1, -1);
                             }
                         }
+
+                        data = unescapeCSS(data);
                     }
                 }
 
