@@ -105,7 +105,11 @@ export function isTraversal(selector: Selector): selector is Traversal {
     }
 }
 
-const stripQuotesFromPseudos = new Set(["contains", "icontains"]);
+/** Pseudo-classes whose argument loses matching quotes at both ends. */
+export const stripQuotesFromPseudos: Set<string> = new Set([
+    "contains",
+    "icontains",
+]);
 
 function funescape(_: string, escaped: string, escapedWhitespace?: string) {
     const codePoint = Number.parseInt(escaped, 16);

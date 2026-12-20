@@ -1,3 +1,4 @@
+import { stripQuotesFromPseudos } from "./parse.js";
 import { AttributeAction, type Selector, SelectorType } from "./types.js";
 
 const attribValueChars = ["\\", '"'];
@@ -150,11 +151,21 @@ function stringifyToken(
         }
 
         case SelectorType.Pseudo: {
+            /*
+             * The parser drops matching quotes around a `:contains()`
+             * argument. `"` is always escaped; escape a leading `'` too.
+             */
             return `:${escapeName(token.name, charsToEscapeInName)}${
                 token.data === null
                     ? ""
                     : typeof token.data === "string"
-                      ? `(${escapeName(
+                      ? `(${
+                            stripQuotesFromPseudos.has(token.name) &&
+                            token.data.startsWith("'") &&
+                            token.data.endsWith("'")
+                                ? "\\"
+                                : ""
+                        }${escapeName(
                             token.data,
                             charsToEscapeInPseudoValue,
                             !pseudosWithNumericArguments.has(token.name),
