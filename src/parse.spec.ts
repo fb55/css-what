@@ -84,8 +84,7 @@ describe("Parse", () => {
 
     it.each([
         ["a /* c */ b", "a b"],
-        ["a/* c */ b", "a b"],
-        ["a > /* c */ b", "a > b"],
+        ["a > /* c */ b/* c */ c", "a > b c"],
     ])(
         "should parse comments as if they were not there — %s",
         (selector, same) => {
