@@ -46,6 +46,14 @@ const pseudosWithNumericArguments = new Set([
     "nth-last-child",
     "nth-of-type",
     "nth-last-of-type",
+    "nth-col",
+    "nth-last-col",
+    "heading",
+    // Positional pseudo-classes from jQuery take an integer index.
+    "eq",
+    "nth",
+    "lt",
+    "gt",
 ]);
 
 /**
@@ -178,6 +186,7 @@ function stringifyToken(
             return `[${name}${getActionValue(token.action)}="${escapeName(
                 token.value,
                 charsToEscapeInAttributeValue,
+                false,
             )}"${
                 token.ignoreCase === null ? "" : token.ignoreCase ? " i" : " s"
             }]`;
