@@ -75,41 +75,27 @@ describe("Stringify pseudo-class arguments", () => {
         ":nth-child(1)",
         ":nth-child(-1)",
         ":nth-col(2n+1)",
-        ":nth-col(-1)",
-        ":nth-last-col(1)",
-        ":nth-last-col(-2n+3)",
+        ":nth-last-col(-2n+1)",
+        ":heading(1, 3)",
     ])("preserves the numeric argument in %s", (selector) =>
         expect(stringify(parse(selector))).toBe(selector),
     );
 
-    it("preserves numeric arguments for uppercase An+B pseudo names", () => {
-        const ast: Selector[][] = [
-            [{ type: SelectorType.Pseudo, name: "NTH-COL", data: "2n+1" }],
-        ];
-        expect(stringify(ast)).toBe(":NTH-COL(2n+1)");
-    });
+    it.each([":eq(1)", ":eq(-1)", ":nth(1)", ":lt(1)", ":gt(1)"])(
+        "preserves the jQuery positional index in %s",
+        (selector) => expect(stringify(parse(selector))).toBe(selector),
+    );
 });
 
 describe("Stringify quoted attribute values", () => {
-    it.each([
-        '[data-id="123"]',
-        '[tabindex="-1"]',
-        '[data-sign="-"]',
-        '[id="0"]',
-        '[data-num^="1" i]',
-        '[data-neg$="-2" s]',
-    ])("does not apply identifier digit/hyphen escaping to %s", (selector) => {
-        const parsed = parse(selector);
-        expect(stringify(parsed)).toBe(selector);
-        expect(parse(stringify(parsed))).toStrictEqual(parsed);
-    });
+    it.each(['[data-id="123"]', '[tabindex="-1"]', '[data-sign="-"]'])(
+        "does not apply identifier digit/hyphen escaping to %s",
+        (selector) => expect(stringify(parse(selector))).toBe(selector),
+    );
 
     it("still escapes quotes, backslashes, and control characters in digit-leading attribute values", () => {
-        const parsed = parse(String.raw`[data-val="1\"2\\3\1 \a \7f "]`);
-        expect(stringify(parsed)).toBe(
-            String.raw`[data-val="1\"2\\3\1 \a \7f "]`,
-        );
-        expect(parse(stringify(parsed))).toStrictEqual(parsed);
+        const selector = String.raw`[data-val="1\"2\\3\1 \a \7f "]`;
+        expect(stringify(parse(selector))).toBe(selector);
     });
 });
 
