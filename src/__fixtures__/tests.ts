@@ -202,6 +202,38 @@ export const tests: [
         "Special charecters in selector",
     ],
     [
+        ".m£©«",
+        [
+            [
+                {
+                    type: SelectorType.Attribute,
+                    namespace: null,
+                    name: "class",
+                    action: AttributeAction.Element,
+                    ignoreCase: IgnoreCaseMode.QuirksMode,
+                    value: "m£©«",
+                },
+            ],
+        ],
+        "Non-ASCII characters between U+0080 and U+00AF in selector",
+    ],
+    [
+        ".a\u{A0}b",
+        [
+            [
+                {
+                    type: SelectorType.Attribute,
+                    namespace: null,
+                    name: "class",
+                    action: AttributeAction.Element,
+                    ignoreCase: IgnoreCaseMode.QuirksMode,
+                    value: "a\u{A0}b",
+                },
+            ],
+        ],
+        "No-break space is part of a name, not whitespace",
+    ],
+    [
         String.raw`\61 `,
         [
             [
