@@ -126,3 +126,53 @@ describe("Parse", () => {
         );
     });
 });
+
+describe("Forgiving selector lists", () => {
+    const options = { forgiving: true };
+
+    it.each([
+        [":is(ol, ul, ??$#$@#)", ":is(ol, ul)"],
+        [":where(??, .keep, #)", ":where(.keep)"],
+        [":is(,a,,b,)", ":is(a,b)"],
+        [":is(.bad > + div, .keep)", ":is(.keep)"],
+        [":where(:not(a, ??, b), c).tail", ":where(c).tail"],
+        [":is(ol,:where(.x)div,ul)", ":is(ol,ul)"],
+        [":is(:not(#)div,ul)", ":is(ul)"],
+        [":where(:not(.)div,ul)", ":where(ul)"],
+        [":not(:is(a, ??, b))", ":not(:is(a,b))"],
+        [':is(??[x="),"], .keep)', ":is(.keep)"],
+        [String.raw`:is(??\,x/*,)*/, b)`, ":is(b)"],
+        [':where("a,b", c)', ":where(c)"],
+    ])("keeps the surviving branches of %s", (input, expected) => {
+        expect(() => parse(input)).toThrow();
+        expect(parse(input, options)).toStrictEqual(parse(expected));
+    });
+
+    it("still accepts parse as an array callback", () => {
+        // eslint-disable-next-line unicorn/no-array-callback-reference -- Exercise the public callback signature.
+        expect(["a", "b"].map(parse)).toStrictEqual([parse("a"), parse("b")]);
+    });
+
+    it("keeps a delimiter after a missing name", () => {
+        const input = ":is(#,a,.,b)";
+        expect(parse(input)).toStrictEqual(parse(String.raw`:is(#\,a,.\,b)`));
+        expect(parse(input, options)).toStrictEqual(parse(":is(a,b)"));
+    });
+
+    it("leaves no alternatives when all branches fail", () => {
+        expect(parse(":is(??, #)", options)).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name: "is", data: [] }],
+        ]);
+    });
+
+    it.each([
+        ":is(a)b",
+        ":where(.title)div",
+        "a, ??",
+        ":has(??, a)",
+        ":not(??, a)",
+        ":is(a, ??",
+    ])("still rejects %s", (input) => {
+        expect(() => parse(input, options)).toThrow();
+    });
+});
