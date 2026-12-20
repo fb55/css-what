@@ -217,11 +217,10 @@ function parseSelector(
     function getName(offset: number): string {
         const match = selector.slice(selectorIndex + offset).match(reName);
 
-        // A missing name must not consume the next branch's delimiter.
+        // Don't let the optional leading character in reName consume a delimiter.
         if (
             !match ||
-            (stack.at(-1)?.insideForgiving &&
-                (match[0].startsWith(",") || match[0].startsWith(")")))
+            (stack.at(-1)?.insideForgiving && ",)[\"'".includes(match[0][0]))
         ) {
             throw new Error(
                 `Expected name, found ${selector.slice(selectorIndex)}`,
@@ -247,13 +246,26 @@ function parseSelector(
     function readValueWithParenthesis(): string {
         selectorIndex += 1;
         const start = selectorIndex;
+        const first = selector.charCodeAt(start);
+        let quoted = stack.at(-1)?.insideForgiving && isQuote(first);
 
         for (
             let counter = 1;
             selectorIndex < selector.length;
             selectorIndex++
         ) {
-            switch (selector.charCodeAt(selectorIndex)) {
+            const c = selector.charCodeAt(selectorIndex);
+            if (quoted && selectorIndex !== start && c === first) {
+                quoted = false;
+                if (
+                    counter > 1 &&
+                    selector.charCodeAt(selectorIndex + 1) ===
+                        CharCode.RightParenthesis
+                ) {
+                    throw new Error("Parenthesis not matched");
+                }
+            }
+            switch (c) {
                 case CharCode.BackSlash: {
                     // Skip next character
                     selectorIndex += 1;
@@ -269,6 +281,23 @@ function parseSelector(
                     counter -= 1;
 
                     if (counter === 0) {
+                        // A leading apostrophe can be plain text after stringify.
+                        if (quoted) {
+                            const end = selector.indexOf(
+                                selector[start],
+                                selectorIndex + 1,
+                            );
+                            if (
+                                end !== -1 &&
+                                selector[end - 1] !== "\\" &&
+                                selector[end + 1] === ")" &&
+                                !selector
+                                    .slice(selectorIndex + 2, end)
+                                    .includes("(")
+                            ) {
+                                throw new Error("Parenthesis not matched");
+                            }
+                        }
                         return unescapeCSS(
                             selector.slice(start, selectorIndex++),
                         );
@@ -355,7 +384,6 @@ function parseSelector(
 
     function didConsumeToken(): boolean {
         const firstChar = selector.charCodeAt(selectorIndex);
-        if (stack.at(-1)?.forgiving && isQuote(firstChar)) return false;
 
         switch (firstChar) {
             // Whitespace
@@ -731,7 +759,7 @@ function parseSelector(
         const start = selectorIndex;
         try {
             if (didConsumeToken()) continue;
-            if (!isForgiving || stack.length === 0) break;
+            if (!stack.at(-1)?.insideForgiving) break;
             throw new Error(
                 `Unmatched selector: ${selector.slice(selectorIndex)}`,
             );
