@@ -187,3 +187,18 @@ describe("Hex escapes followed by a CRLF", () => {
         },
     );
 });
+
+describe("Hex escapes followed by other whitespace", () => {
+    it.each([
+        ["a no-break space", "\u{A0}"],
+        ["an ideographic space", "\u{3000}"],
+    ])("should keep %s in a quoted attribute value", (_space, space) => {
+        expect(parse(String.raw`[title="\4A${space}b"]`)).toStrictEqual(
+            attribute(`J${space}b`),
+        );
+    });
+
+    it("should not end a class name escape with a vertical tab", () => {
+        expect(() => parse(".\\4A\v")).toThrow("Unmatched selector");
+    });
+});
