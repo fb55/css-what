@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tests } from "./__fixtures__/tests.js";
 import { parse } from "./parse.js";
+import { stringify } from "./stringify.js";
 import { SelectorType } from "./types.js";
 
 const broken = [
@@ -124,5 +125,100 @@ describe("Parse", () => {
         expect(() => parse(selector)).toThrow(
             `Missing closing parenthesis in :has (${selector})`,
         );
+    });
+});
+
+describe("Forgiving selector lists", () => {
+    const options = { forgiving: true };
+
+    it.each([
+        [":is(ol, ul, ??$#$@#)", ":is(ol, ul)"],
+        [":where(??, .keep, #)", ":where(.keep)"],
+        [":is(,a,,b,)", ":is(a,b)"],
+        [":is(.bad > + div, .keep)", ":is(.keep)"],
+        [":where(:not(a, ??, b), c).tail", ":where(c).tail"],
+        [":is(ol, .[x, div, y], ul)", ":is(ol,ul)"],
+        [':is(ol, :not(a, "x", b), ul)', ":is(ol,ul)"],
+        [':is(ol,:foo(")"),ul)', ":is(ol,ul)"],
+        [":where(ol,:foo('('),ul)", ":where(ol,ul)"],
+        [":is(ol,:where(.x)div,ul)", ":is(ol,ul)"],
+        [":is(:not(#)div,ul)", ":is(ul)"],
+        [":where(:not(.)div,ul)", ":where(ul)"],
+        [":not(:is(a, ??, b))", ":not(:is(a,b))"],
+        [':is(??[x="),"], .keep)', ":is(.keep)"],
+        [String.raw`:is(??\,x/*,)*/, b)`, ":is(b)"],
+        [':where("a,b", c)', ":where(c)"],
+    ])("keeps the surviving branches of %s", (input, expected) => {
+        expect(() => parse(input)).toThrow();
+        expect(parse(input, options)).toStrictEqual(parse(expected));
+    });
+
+    it("preserves escaped names and balanced quoted values", () => {
+        const input = String.raw`:where(.\[name,#\"id,:not([x="("]),:contains("a(b)"))`;
+        expect(parse(input, options)).toStrictEqual(parse(input));
+    });
+
+    it.each([
+        String.raw`:contains("A(\")B")`,
+        `:contains("don't")`,
+        `:contains("'tis")`,
+        String.raw`:foo(don\'t)`,
+        ':foo(/* " */)',
+        ':foo("a(" ")")',
+    ])("preserves raw arguments through a round trip for %s", (pseudo) => {
+        const input = `:is(ol,${pseudo},ul)`;
+        const parsed = parse(input, options);
+        expect(parsed).toStrictEqual(parse(input));
+        expect(parse(stringify(parsed), options)).toStrictEqual(parsed);
+    });
+
+    it("does not pair a leading apostrophe with an escaped one in another branch", () => {
+        const input = String.raw`:is(ol,:contains("'tis"),.x\')`;
+        const parsed = parse(input);
+        expect(parse(stringify(parsed), options)).toStrictEqual(parsed);
+    });
+
+    it("keeps the strict error outside a forgiving list", () => {
+        const input = ':not(a, "x", b)';
+        for (const parseOptions of [undefined, options]) {
+            expect(() => parse(input, parseOptions)).toThrow(
+                `Missing closing parenthesis in :not (${input})`,
+            );
+        }
+    });
+
+    it("still accepts parse as an array callback", () => {
+        // eslint-disable-next-line unicorn/no-array-callback-reference -- Exercise the public callback signature.
+        expect(["a", "b"].map(parse)).toStrictEqual([parse("a"), parse("b")]);
+    });
+
+    it("keeps a delimiter after a missing name", () => {
+        const input = ":is(#,a,.,b)";
+        expect(parse(input)).toStrictEqual(parse(String.raw`:is(#\,a,.\,b)`));
+        expect(parse(input, options)).toStrictEqual(parse(":is(a,b)"));
+    });
+
+    it.each(["is", "where"])(
+        "round-trips an empty :%s list with the same options",
+        (name) => {
+            const parsed = parse(`:${name}(??, #)`, options);
+            expect(parsed).toStrictEqual([
+                [{ type: SelectorType.Pseudo, name, data: [] }],
+            ]);
+            const serialized = stringify(parsed);
+            expect(() => parse(serialized)).toThrow();
+            expect(parse(serialized, options)).toStrictEqual(parsed);
+        },
+    );
+
+    it.each([
+        ":is(a)b",
+        ":where(.title)div",
+        "a, ??",
+        ":has(??, a)",
+        ":not(??, a)",
+        ":is(a, ??",
+    ])("still rejects %s", (input) => {
+        expect(() => parse(input, options)).toThrow();
     });
 });

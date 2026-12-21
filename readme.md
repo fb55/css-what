@@ -29,7 +29,11 @@ CSSwhat.parse("foo[bar]:baz");
 
 ## API
 
-**`CSSwhat.parse(selector)` - Parses `selector`.**
+**`CSSwhat.parse(selector, options?)` - Parses `selector`.**
+
+By default, a parse error rejects the entire selector. Pass `{ forgiving: true }` to discard branches that fail to parse inside `:is()` and `:where()`. For example, `CSSwhat.parse(":is(ol, ??, ul)", { forgiving: true })` returns the same tokens as `CSSwhat.parse(":is(ol, ul)")`. This option does not validate pseudo-class support or recover missing closing delimiters.
+
+If every branch fails, the list is empty. `stringify` writes it as `:is()` or `:where()`. Pass `{ forgiving: true }` again when parsing that output, since strict mode rejects empty lists.
 
 The function returns a two-dimensional array. The first array represents selectors separated by commas (eg. `sub1, sub2`), the second contains the relevant tokens for that selector. Possible token types are:
 

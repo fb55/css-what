@@ -143,17 +143,61 @@ function isWhitespace(c: number): boolean {
     );
 }
 
+/** Options for parsing CSS selectors. */
+export interface ParseOptions {
+    /** Discard branches that fail to parse in :is() and :where(). */
+    forgiving?: boolean;
+}
+
+// Only on a failed branch, find its delimiter outside nested blocks.
+function branchEnd(selector: string, start: number, depth: number): number {
+    const ends = Array<string>(depth).fill(")");
+    let quote = "";
+    for (let index = start; index < selector.length; index++) {
+        const c = selector[index];
+        if (c === "\\") {
+            index++;
+        } else if (quote) {
+            if (c === quote) quote = "";
+        } else if (isQuote(selector.charCodeAt(index))) {
+            quote = c;
+        } else if (selector.startsWith("/*", index)) {
+            const end = selector.indexOf("*/", index + 2);
+            if (end === -1) break;
+            index = end + 1;
+        } else if (ends.length === 0 && (c === "," || c === ")")) {
+            return index;
+        } else if ("([{".includes(c)) {
+            ends.push(c === "(" ? ")" : c === "[" ? "]" : "}");
+        } else if (c === ends.at(-1)) {
+            ends.pop();
+        }
+    }
+    return -1;
+}
+
+/**
+ * Parse a selector in strict mode.
+ * @param selector Selector to parse.
+ */
+// biome-ignore lint/style/useUnifiedTypeSignatures: The unary overload preserves Array.map(parse).
+export function parse(selector: string): Selector[][];
 /**
  * Parses `selector`.
  * @param selector Selector to parse.
+ * @param options Optional parsing behavior.
  * @returns Returns a two-dimensional array.
  * The first dimension represents selectors separated by commas (eg. `sub1, sub2`),
  * the second contains the relevant tokens for that selector.
  */
-export function parse(selector: string): Selector[][] {
+export function parse(selector: string, options?: ParseOptions): Selector[][];
+export function parse(
+    selector: string,
+    options: ParseOptions = {},
+): Selector[][] {
     const subselects: Selector[][] = [];
 
-    const endIndex = parseSelector(subselects, selector, 0);
+    const endIndex = parseSelector(subselects, selector, options.forgiving);
 
     if (endIndex < selector.length) {
         throw new Error(`Unmatched selector: ${selector.slice(endIndex)}`);
@@ -165,14 +209,19 @@ export function parse(selector: string): Selector[][] {
 function parseSelector(
     subselects: Selector[][],
     selector: string,
-    selectorIndex: number,
+    isForgiving = false,
 ): number {
+    let selectorIndex = 0;
     let tokens: Selector[] = [];
 
     function getName(offset: number): string {
         const match = selector.slice(selectorIndex + offset).match(reName);
 
-        if (!match) {
+        // Don't let the optional leading character in reName consume a delimiter.
+        if (
+            !match ||
+            (stack.at(-1)?.insideForgiving && ",)[\"'".includes(match[0][0]))
+        ) {
             throw new Error(
                 `Expected name, found ${selector.slice(selectorIndex)}`,
             );
@@ -197,13 +246,26 @@ function parseSelector(
     function readValueWithParenthesis(): string {
         selectorIndex += 1;
         const start = selectorIndex;
+        const first = selector.charCodeAt(start);
+        let quoted = stack.at(-1)?.insideForgiving && isQuote(first);
 
         for (
             let counter = 1;
             selectorIndex < selector.length;
             selectorIndex++
         ) {
-            switch (selector.charCodeAt(selectorIndex)) {
+            const c = selector.charCodeAt(selectorIndex);
+            if (quoted && selectorIndex !== start && c === first) {
+                quoted = false;
+                if (
+                    counter > 1 &&
+                    selector.charCodeAt(selectorIndex + 1) ===
+                        CharCode.RightParenthesis
+                ) {
+                    throw new Error("Parenthesis not matched");
+                }
+            }
+            switch (c) {
                 case CharCode.BackSlash: {
                     // Skip next character
                     selectorIndex += 1;
@@ -219,6 +281,23 @@ function parseSelector(
                     counter -= 1;
 
                     if (counter === 0) {
+                        // A leading apostrophe can be plain text after stringify.
+                        if (quoted) {
+                            const end = selector.indexOf(
+                                selector[start],
+                                selectorIndex + 1,
+                            );
+                            if (
+                                end !== -1 &&
+                                selector[end - 1] !== "\\" &&
+                                selector[end + 1] === ")" &&
+                                !selector
+                                    .slice(selectorIndex + 2, end)
+                                    .includes("(")
+                            ) {
+                                throw new Error("Parenthesis not matched");
+                            }
+                        }
                         return unescapeCSS(
                             selector.slice(start, selectorIndex++),
                         );
@@ -280,6 +359,7 @@ function parseSelector(
         }
 
         if (tokens.length === 0) {
+            if (stack.at(-1)?.forgiving) return;
             throw new Error("Empty sub-selector");
         }
 
@@ -297,9 +377,12 @@ function parseSelector(
         subselects: Selector[][];
         tokens: Selector[];
         name: string;
+        forgiving: boolean;
+        // A strict pseudo can still be part of a forgiving branch.
+        insideForgiving: boolean;
     }[] = [];
 
-    loop: while (selectorIndex < selector.length) {
+    function didConsumeToken(): boolean {
         const firstChar = selector.charCodeAt(selectorIndex);
 
         switch (firstChar) {
@@ -318,43 +401,36 @@ function parseSelector(
                 }
 
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             // Traversals
             case CharCode.GreaterThan: {
                 addTraversal(SelectorType.Child);
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.LessThan: {
                 addTraversal(SelectorType.Parent);
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Tilde: {
                 addTraversal(SelectorType.Sibling);
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Plus: {
                 addTraversal(SelectorType.Adjacent);
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             // Special attribute selectors: .class, #id
             case CharCode.Period: {
                 addSpecialAttribute("class", AttributeAction.Element);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Hash: {
                 addSpecialAttribute("id", AttributeAction.Equals);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.LeftSquareBracket: {
@@ -476,13 +552,11 @@ function parseSelector(
                         case CharCode.LowerI: {
                             ignoreCase = true;
                             stripWhitespace(1);
-                            // eslint-disable-next-line unicorn/no-break-in-nested-loop
                             break;
                         }
                         case CharCode.LowerS: {
                             ignoreCase = false;
                             stripWhitespace(1);
-                            // eslint-disable-next-line unicorn/no-break-in-nested-loop
                             break;
                         }
                     }
@@ -507,7 +581,6 @@ function parseSelector(
                 };
 
                 tokens.push(attributeSelector);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Colon: {
@@ -521,7 +594,6 @@ function parseSelector(
                                 ? readValueWithParenthesis()
                                 : null,
                     });
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
 
@@ -533,10 +605,11 @@ function parseSelector(
                         name,
                         data: null,
                     });
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
 
+                const canRecover =
+                    isForgiving && (name === "is" || name === "where");
                 let data: DataType = null;
 
                 if (
@@ -544,7 +617,10 @@ function parseSelector(
                     CharCode.LeftParenthesis
                 ) {
                     if (unpackPseudos.has(name)) {
-                        if (isQuote(selector.charCodeAt(selectorIndex + 1))) {
+                        if (
+                            !canRecover &&
+                            isQuote(selector.charCodeAt(selectorIndex + 1))
+                        ) {
                             throw new Error(
                                 `Pseudo-selector ${name} cannot be quoted`,
                             );
@@ -579,19 +655,25 @@ function parseSelector(
                 tokens.push({ type: SelectorType.Pseudo, name, data });
 
                 if (Array.isArray(data)) {
-                    stack.push({ subselects, tokens, name });
+                    stack.push({
+                        subselects,
+                        tokens,
+                        name,
+                        forgiving: canRecover,
+                        insideForgiving:
+                            canRecover ||
+                            stack.at(-1)?.insideForgiving === true,
+                    });
                     subselects = data;
                     tokens = [];
                 }
 
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Comma: {
                 finalizeSubselector();
                 tokens = [];
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             default: {
@@ -612,7 +694,6 @@ function parseSelector(
                         stripWhitespace(0);
                     }
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
 
@@ -630,7 +711,6 @@ function parseSelector(
                     ) {
                         addTraversal(SelectorType.ColumnCombinator);
                         stripWhitespace(2);
-                        // eslint-disable-next-line unicorn/no-break-in-nested-loop
                         break;
                     }
                 } else if (reName.test(selector.slice(selectorIndex))) {
@@ -644,10 +724,9 @@ function parseSelector(
                     ({ subselects, tokens } = stack[stack.length - 1]);
                     stack.pop();
                     selectorIndex += 1;
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 } else {
-                    break loop;
+                    return false;
                 }
 
                 if (
@@ -672,6 +751,37 @@ function parseSelector(
                         : { type: SelectorType.Tag, name, namespace },
                 );
             }
+        }
+        return true;
+    }
+
+    while (selectorIndex < selector.length) {
+        const start = selectorIndex;
+        try {
+            if (didConsumeToken()) continue;
+            if (!stack.at(-1)?.insideForgiving) break;
+            throw new Error(
+                `Unmatched selector: ${selector.slice(selectorIndex)}`,
+            );
+        } catch (error) {
+            if (!isForgiving) throw error;
+            // A failed closing token belongs to the enclosing branch.
+            const depth = stack.length;
+            const isClosing =
+                selector.charCodeAt(start) === CharCode.RightParenthesis;
+            while (
+                stack.length > 0 &&
+                ((isClosing && stack.length === depth) ||
+                    !stack[stack.length - 1].forgiving)
+            ) {
+                ({ subselects } = stack[stack.length - 1]);
+                stack.pop();
+            }
+            if (stack.length === 0) throw error;
+            const end = branchEnd(selector, start, depth - stack.length);
+            if (end <= start) throw error;
+            tokens = [];
+            selectorIndex = end;
         }
     }
 
