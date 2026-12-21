@@ -25,12 +25,9 @@ const enum CharCode {
     Plus = 43,
     Tilde = 126,
     QuestionMark = 63,
-    ExclamationMark = 33,
     Slash = 47,
     Equal = 61,
-    Dollar = 36,
     Pipe = 124,
-    Circumflex = 94,
     Asterisk = 42,
     GreaterThan = 62,
     LessThan = 60,
@@ -47,14 +44,21 @@ const enum CharCode {
     CarriageReturn = 13,
 }
 
-const actionTypes = new Map<number, AttributeAction>([
-    [CharCode.Tilde, AttributeAction.Element],
-    [CharCode.Circumflex, AttributeAction.Start],
-    [CharCode.Dollar, AttributeAction.End],
-    [CharCode.Asterisk, AttributeAction.Any],
-    [CharCode.ExclamationMark, AttributeAction.Not],
-    [CharCode.Pipe, AttributeAction.Hyphen],
+/** Operator before `=` for each attribute action that compares a value. */
+export const attributeActionPrefixes: Map<AttributeAction, string> = new Map([
+    [AttributeAction.Equals, ""],
+    [AttributeAction.Element, "~"],
+    [AttributeAction.Start, "^"],
+    [AttributeAction.End, "$"],
+    [AttributeAction.Any, "*"],
+    [AttributeAction.Not, "!"],
+    [AttributeAction.Hyphen, "|"],
 ]);
+
+const actionTypes = new Map<number, AttributeAction>();
+for (const [action, prefix] of attributeActionPrefixes) {
+    if (prefix) actionTypes.set(prefix.charCodeAt(0), action);
+}
 
 // Pseudos, whose data property is parsed as well.
 const unpackPseudos = new Set([
