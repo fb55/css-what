@@ -583,19 +583,14 @@ function parseSelector(
                         }
                     } else {
                         data = readValueWithParenthesis();
+                        const quot = data.charCodeAt(0);
 
-                        if (stripQuotesFromPseudos.has(name)) {
-                            const quot = data.charCodeAt(0);
-
-                            if (
-                                quot === data.charCodeAt(data.length - 1) &&
-                                isQuote(quot)
-                            ) {
-                                data = data.slice(1, -1);
-                            }
-                        }
-
-                        data = unescapeCSS(data);
+                        data =
+                            stripQuotesFromPseudos.has(name) &&
+                            quot === data.charCodeAt(data.length - 1) &&
+                            isQuote(quot)
+                                ? unescapeCSSString(data.slice(1, -1))
+                                : unescapeCSS(data);
                     }
                 }
 

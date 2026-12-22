@@ -145,7 +145,7 @@ const attribute = (value: string): Selector[][] => [
     ],
 ];
 
-describe("Escapes in quoted attribute values", () => {
+describe("Escapes in quoted values", () => {
     it.each([
         ["CRLF", "\r\n"],
         ["CR", "\r"],
@@ -158,6 +158,12 @@ describe("Escapes in quoted attribute values", () => {
         expect(parse('[title="a\\\nb\\\\\nc"]')).toStrictEqual(
             attribute("ab\\\nc"),
         );
+    });
+
+    it("should drop an escaped LF in a quoted :contains() argument", () => {
+        expect(parse(':contains("a\\\nb")')).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name: "contains", data: "ab" }],
+        ]);
     });
 });
 
