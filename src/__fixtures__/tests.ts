@@ -713,6 +713,71 @@ export const tests: [
         ],
         "pseudo selector with data",
     ],
+    [
+        ':contains("1) foo")',
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "contains",
+                    data: "1) foo",
+                },
+            ],
+        ],
+        "pseudo selector with a closing parenthesis in quotes",
+    ],
+    [
+        ":icontains('foo :(')",
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "icontains",
+                    data: "foo :(",
+                },
+            ],
+        ],
+        "pseudo selector with an opening parenthesis in quotes",
+    ],
+    [
+        String.raw`:contains("a\")")`,
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "contains",
+                    data: 'a")',
+                },
+            ],
+        ],
+        "pseudo selector with an escaped quote and a parenthesis in quotes",
+    ],
+    [
+        ':foo("a)")',
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "foo",
+                    data: '"a)"',
+                },
+            ],
+        ],
+        "pseudo selector with a parenthesis in quotes that are kept",
+    ],
+    [
+        ":contains('a (b))",
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "contains",
+                    data: "'a (b)",
+                },
+            ],
+        ],
+        "pseudo selector with an unclosed quote",
+    ],
 
     // Multiple selectors
     [

@@ -144,6 +144,26 @@ function isQuote(c: number): boolean {
     return c === CharCode.SingleQuote || c === CharCode.DoubleQuote;
 }
 
+/**
+ * Get the index after the string that starts at `start`.
+ * Returns -1 if there is no string, or if it isn't closed.
+ */
+function findStringEnd(selector: string, start: number): number {
+    const quote = selector.charCodeAt(start);
+
+    if (!isQuote(quote)) return -1;
+
+    for (let index = start + 1; index < selector.length; index++) {
+        const c = selector.charCodeAt(index);
+
+        if (c === quote) return index + 1;
+        // Skip next character
+        if (c === CharCode.BackSlash) index += 1;
+    }
+
+    return -1;
+}
+
 function isWhitespace(c: number): boolean {
     return (
         // eslint-disable-next-line unicorn/prefer-includes-over-repeated-comparisons -- hot-path parser predicate; `.includes()` allocates an array per call
@@ -209,6 +229,13 @@ function parseSelector(
     function readValueWithParenthesis(): string {
         selectorIndex += 1;
         const start = selectorIndex;
+
+        // Parentheses in an argument that is a single string don't count.
+        const stringEnd = findStringEnd(selector, start);
+        if (selector.charCodeAt(stringEnd) === CharCode.RightParenthesis) {
+            selectorIndex = stringEnd + 1;
+            return selector.slice(start, stringEnd);
+        }
 
         for (
             let counter = 1;
