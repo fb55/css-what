@@ -175,6 +175,12 @@ function isWhitespace(c: number): boolean {
     );
 }
 
+/** Get the index of the first non-whitespace character, starting at `index`. */
+function skipWhitespace(selector: string, index: number): number {
+    while (isWhitespace(selector.charCodeAt(index))) index += 1;
+    return index;
+}
+
 /**
  * Parses `selector`.
  * @param selector Selector to parse.
@@ -230,11 +236,18 @@ function parseSelector(
         selectorIndex += 1;
         const start = selectorIndex;
 
-        // Parentheses in an argument that is a single string don't count.
-        const stringEnd = findStringEnd(selector, start);
-        if (selector.charCodeAt(stringEnd) === CharCode.RightParenthesis) {
-            selectorIndex = stringEnd + 1;
-            return selector.slice(start, stringEnd);
+        /*
+         * Parentheses in an argument that is a single string don't count.
+         * Whitespace around the string is allowed, and kept in the result.
+         */
+        const stringStart = skipWhitespace(selector, start);
+        const end = skipWhitespace(
+            selector,
+            findStringEnd(selector, stringStart),
+        );
+        if (selector.charCodeAt(end) === CharCode.RightParenthesis) {
+            selectorIndex = end + 1;
+            return selector.slice(start, end);
         }
 
         for (

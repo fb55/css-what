@@ -766,6 +766,19 @@ export const tests: [
         "pseudo selector with a parenthesis in quotes that are kept",
     ],
     [
+        ':contains( ")" )',
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "contains",
+                    data: ' ")" ',
+                },
+            ],
+        ],
+        "pseudo selector with whitespace around a parenthesis in quotes",
+    ],
+    [
         ":contains('a (b))",
         [
             [
