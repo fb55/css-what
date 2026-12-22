@@ -107,7 +107,11 @@ export function isTraversal(selector: Selector): selector is Traversal {
     }
 }
 
-const stripQuotesFromPseudos = new Set(["contains", "icontains"]);
+/** Pseudo-classes whose argument loses matching quotes at both ends. */
+export const stripQuotesFromPseudos: Set<string> = new Set([
+    "contains",
+    "icontains",
+]);
 
 function funescape(_: string, escaped: string, escapedWhitespace?: string) {
     const codePoint = Number.parseInt(escaped, 16);
@@ -240,9 +244,7 @@ function parseSelector(
                     counter -= 1;
 
                     if (counter === 0) {
-                        return unescapeCSS(
-                            selector.slice(start, selectorIndex++),
-                        );
+                        return selector.slice(start, selectorIndex++);
                     }
 
                     // eslint-disable-next-line unicorn/no-break-in-nested-loop
@@ -539,7 +541,7 @@ function parseSelector(
                         data:
                             selector.charCodeAt(selectorIndex) ===
                             CharCode.LeftParenthesis
-                                ? readValueWithParenthesis()
+                                ? unescapeCSS(readValueWithParenthesis())
                                 : null,
                     });
                     // eslint-disable-next-line unicorn/no-break-in-nested-loop
