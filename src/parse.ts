@@ -144,6 +144,26 @@ function isQuote(c: number): boolean {
     return c === CharCode.SingleQuote || c === CharCode.DoubleQuote;
 }
 
+/**
+ * Get the index after the string that starts at `start`.
+ * Returns -1 if there is no string, or if it isn't closed.
+ */
+function findStringEnd(selector: string, start: number): number {
+    const quote = selector.charCodeAt(start);
+
+    if (!isQuote(quote)) return -1;
+
+    for (let index = start + 1; index < selector.length; index++) {
+        const c = selector.charCodeAt(index);
+
+        if (c === quote) return index + 1;
+        // Skip next character
+        if (c === CharCode.BackSlash) index += 1;
+    }
+
+    return -1;
+}
+
 function isWhitespace(c: number): boolean {
     return (
         // eslint-disable-next-line unicorn/prefer-includes-over-repeated-comparisons -- hot-path parser predicate; `.includes()` allocates an array per call
@@ -153,6 +173,12 @@ function isWhitespace(c: number): boolean {
         c === CharCode.FormFeed ||
         c === CharCode.CarriageReturn
     );
+}
+
+/** Get the index of the first non-whitespace character, starting at `index`. */
+function skipWhitespace(selector: string, index: number): number {
+    while (isWhitespace(selector.charCodeAt(index))) index += 1;
+    return index;
 }
 
 /**
@@ -209,6 +235,20 @@ function parseSelector(
     function readValueWithParenthesis(): string {
         selectorIndex += 1;
         const start = selectorIndex;
+
+        /*
+         * Parentheses in an argument that is a single string don't count.
+         * Whitespace around the string is allowed, and kept in the result.
+         */
+        const stringStart = skipWhitespace(selector, start);
+        const end = skipWhitespace(
+            selector,
+            findStringEnd(selector, stringStart),
+        );
+        if (selector.charCodeAt(end) === CharCode.RightParenthesis) {
+            selectorIndex = end + 1;
+            return selector.slice(start, end);
+        }
 
         for (
             let counter = 1;
