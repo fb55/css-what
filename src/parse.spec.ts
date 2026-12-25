@@ -72,6 +72,12 @@ describe("Parse", () => {
         ]);
     });
 
+    it("should report an attribute selector that ends after its name", () => {
+        expect(() => parse("[foo")).toThrow(
+            "Attribute selector didn't terminate",
+        );
+    });
+
     it("should not start a name with an opening parenthesis", () => {
         expect(() => parse("ns|(x")).toThrow("Expected name, found |(x");
         expect(parse(String.raw`ns|\(x`)).toEqual([
