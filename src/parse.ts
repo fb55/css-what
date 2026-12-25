@@ -8,9 +8,11 @@ import {
     type TraversalType,
 } from "./types.js";
 
-// eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
-const reName = /^[^#\\{}@(]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\u00B0-\uFFFF-])+/;
-const reEscape = /\\([\da-f]{1,6}\s?|(\s)|.)/gi;
+// A hex escape consumes one CSS whitespace after it; a CRLF counts as one.
+const reName =
+    // eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
+    /^[^#\\{}@(]?(?:\\(?:[\da-fA-F]{1,6}(?:\r\n|[ \t\n\f\r])?|.)|[\w\u00B0-\uFFFF-])+/;
+const reEscape = /\\([\da-f]{1,6}(?:\r\n|[ \t\n\f\r])?|(\s)|.)/gi;
 
 const enum CharCode {
     LeftParenthesis = 40,
@@ -138,6 +140,25 @@ function unescapeCSS(cssString: string) {
 
     // eslint-disable-next-line unicorn/no-unsafe-string-replacement -- replacement is a function, not a string with `$` patterns; this is safe
     return cssString.replace(reEscape, funescape);
+}
+
+/**
+ * In a string, a backslash before a newline (LF, CRLF, CR or FF) adds nothing.
+ * Other escapes match `reEscape`.
+ */
+const reStringEscape = new RegExp(
+    String.raw`\\(?:\r\n|[\n\f\r])|${reEscape.source}`,
+    reEscape.flags,
+);
+
+function unescapeCSSString(cssString: string) {
+    return cssString.replace(
+        reStringEscape,
+        (match, escaped?: string, escapedWhitespace?: string) =>
+            escaped === undefined
+                ? ""
+                : funescape(match, escaped, escapedWhitespace),
+    );
 }
 
 function isQuote(c: number): boolean {
@@ -452,7 +473,7 @@ function parseSelector(
                             throw new Error("Attribute value didn't end");
                         }
 
-                        value = unescapeCSS(
+                        value = unescapeCSSString(
                             selector.slice(sectionStart, selectorIndex),
                         );
                         selectorIndex += 1;
@@ -570,19 +591,14 @@ function parseSelector(
                         }
                     } else {
                         data = readValueWithParenthesis();
+                        const quot = data.charCodeAt(0);
 
-                        if (stripQuotesFromPseudos.has(name)) {
-                            const quot = data.charCodeAt(0);
-
-                            if (
-                                quot === data.charCodeAt(data.length - 1) &&
-                                isQuote(quot)
-                            ) {
-                                data = data.slice(1, -1);
-                            }
-                        }
-
-                        data = unescapeCSS(data);
+                        data =
+                            stripQuotesFromPseudos.has(name) &&
+                            quot === data.charCodeAt(data.length - 1) &&
+                            isQuote(quot)
+                                ? unescapeCSSString(data.slice(1, -1))
+                                : unescapeCSS(data);
                     }
                 }
 
