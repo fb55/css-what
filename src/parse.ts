@@ -128,6 +128,10 @@ function funescape(_: string, escaped: string, escapedWhitespace?: string) {
 }
 
 function unescapeCSS(cssString: string) {
+    if (!cssString.includes("\\")) {
+        return cssString;
+    }
+
     // eslint-disable-next-line unicorn/no-unsafe-string-replacement -- replacement is a function, not a string with `$` patterns; this is safe
     return cssString.replace(reEscape, funescape);
 }
