@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tests } from "./__fixtures__/tests.js";
 import { parse, stringify } from "./index.js";
-import { type Selector, SelectorType } from "./types.js";
+import {
+    type AttributeAction,
+    type AttributeSelector,
+    type Selector,
+    SelectorType,
+} from "./types.js";
 
 describe("Stringify & re-parse", () => {
     it.each(tests)("%s", (_selector, expected) => {
@@ -34,6 +39,15 @@ describe("Stringify", () => {
 
         expect(stringify(selector)).toBe(
             `${":is(".repeat(depth)}a${")".repeat(depth)}`,
+        );
+    });
+
+    it("should reject an unknown attribute action", () => {
+        const selector = parse("[a=b]")[0][0] as AttributeSelector;
+        const action = "unknown" as AttributeAction;
+
+        expect(() => stringify([[{ ...selector, action }]])).toThrow(
+            "Shouldn't be here",
         );
     });
 });
