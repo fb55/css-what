@@ -264,12 +264,6 @@ function parseSelector(
         throw new Error("Parenthesis not matched");
     }
 
-    function ensureNotTraversal() {
-        if (tokens.length > 0 && isTraversal(tokens[tokens.length - 1])) {
-            throw new Error("Did not expect successive traversals.");
-        }
-    }
-
     function addTraversal(type: TraversalType) {
         if (
             tokens.length > 0 &&
@@ -279,7 +273,9 @@ function parseSelector(
             return;
         }
 
-        ensureNotTraversal();
+        if (tokens.length > 0 && isTraversal(tokens[tokens.length - 1])) {
+            throw new Error("Did not expect successive traversals.");
+        }
 
         tokens.push({ type });
     }
@@ -340,14 +336,7 @@ function parseSelector(
             case CharCode.NewLine:
             case CharCode.FormFeed:
             case CharCode.CarriageReturn: {
-                if (
-                    tokens.length === 0 ||
-                    tokens[0].type !== SelectorType.Descendant
-                ) {
-                    ensureNotTraversal();
-                    tokens.push({ type: SelectorType.Descendant });
-                }
-
+                tokens.push({ type: SelectorType.Descendant });
                 stripWhitespace(1);
                 // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
