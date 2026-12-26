@@ -171,6 +171,12 @@ describe("Escapes in quoted values", () => {
             [{ type: SelectorType.Pseudo, name: "contains", data: "ab" }],
         ]);
     });
+
+    it("should keep a backslash at the end of a quoted :contains() argument", () => {
+        expect(parse(String.raw`:contains("a\")`)).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name: "contains", data: "a\\" }],
+        ]);
+    });
 });
 
 describe("Hex escapes followed by a CRLF", () => {

@@ -120,7 +120,7 @@ export const stripQuotesFromPseudos: Set<string> = new Set([
 function funescape(_: string, escaped: string, escapedWhitespace?: string) {
     // A backslash at EOF (an empty escape) is a parse error → U+FFFD.
     if (escaped === "") {
-        return "\uFFFD";
+        return "\u{FFFD}";
     }
 
     const codePoint = Number.parseInt(escaped, 16);
@@ -153,10 +153,10 @@ function unescapeCSS(cssString: string) {
 
 /**
  * In a string, a backslash before a newline (LF, CRLF, CR or FF) adds nothing.
- * Other escapes match `reEscape`.
+ * One at the end is kept; other escapes match `reEscape`.
  */
 const reStringEscape = new RegExp(
-    String.raw`\\(?:\r\n|[\n\f\r])|${reEscape.source}`,
+    String.raw`\\(?:\r\n|[\n\f\r])|(?!\\$)(?:${reEscape.source})`,
     reEscape.flags,
 );
 

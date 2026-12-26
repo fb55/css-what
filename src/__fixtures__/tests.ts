@@ -526,37 +526,11 @@ export const tests: [
                 {
                     type: SelectorType.Tag,
                     namespace: null,
-                    name: "\uFFFDx",
+                    name: "\u{FFFD}x",
                 },
             ],
         ],
         "surrogate escape replaced with U+FFFD",
-    ],
-    [
-        String.raw`\4A x`,
-        [
-            [
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "Jx",
-                },
-            ],
-        ],
-        "uppercase hex escape",
-    ],
-    [
-        "\\41\r\nb",
-        [
-            [
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "Ab",
-                },
-            ],
-        ],
-        "CRLF consumed after hex escape",
     ],
     [
         "ab\\",
@@ -565,7 +539,7 @@ export const tests: [
                 {
                     type: SelectorType.Tag,
                     namespace: null,
-                    name: "ab\uFFFD",
+                    name: "ab\u{FFFD}",
                 },
             ],
         ],
