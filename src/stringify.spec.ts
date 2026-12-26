@@ -99,6 +99,15 @@ describe("Stringify pseudo-class arguments", () => {
         "preserves the jQuery positional index in %s",
         (selector) => expect(stringify(parse(selector))).toBe(selector),
     );
+
+    it.each([
+        ":contains(1)",
+        ":contains(-1foo)",
+        ":contains(-)",
+        ":icontains(2n)",
+    ])("preserves the text argument in %s", (selector) =>
+        expect(stringify(parse(selector))).toBe(selector),
+    );
 });
 
 describe("Stringify quoted attribute values", () => {

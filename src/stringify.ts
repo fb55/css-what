@@ -168,7 +168,8 @@ function stringifyToken(
                         }${escapeName(
                             token.data,
                             charsToEscapeInPseudoValue,
-                            !pseudosWithNumericArguments.has(token.name),
+                            !pseudosWithNumericArguments.has(token.name) &&
+                                !stripQuotesFromPseudos.has(token.name),
                         )})`
                       : "("
             }`;
