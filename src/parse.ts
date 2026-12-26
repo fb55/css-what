@@ -26,8 +26,6 @@ const enum CharCode {
     DoubleQuote = 34,
     Plus = 43,
     Tilde = 126,
-    QuestionMark = 63,
-    Slash = 47,
     Equal = 61,
     Pipe = 124,
     Asterisk = 42,
