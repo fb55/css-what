@@ -265,15 +265,14 @@ function parseSelector(
     }
 
     function addTraversal(type: TraversalType) {
-        if (
-            tokens.length > 0 &&
-            tokens[tokens.length - 1].type === SelectorType.Descendant
-        ) {
-            tokens[tokens.length - 1].type = type;
+        const last = tokens.at(-1);
+
+        if (last?.type === SelectorType.Descendant) {
+            last.type = type;
             return;
         }
 
-        if (tokens.length > 0 && isTraversal(tokens[tokens.length - 1])) {
+        if (last && isTraversal(last)) {
             throw new Error("Did not expect successive traversals.");
         }
 
@@ -299,10 +298,7 @@ function parseSelector(
      * picked up from here.
      */
     function finalizeSubselector() {
-        if (
-            tokens.length > 0 &&
-            tokens[tokens.length - 1].type === SelectorType.Descendant
-        ) {
+        if (tokens.at(-1)?.type === SelectorType.Descendant) {
             tokens.pop();
         }
 
