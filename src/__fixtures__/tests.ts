@@ -221,7 +221,7 @@ export const tests: [
                 {
                     type: SelectorType.Tag,
                     namespace: null,
-                    name: "\uD834\uDF06\uD834\uDF06",
+                    name: "\u{1D306}\u{1D306}",
                 },
             ],
         ],
@@ -500,7 +500,7 @@ export const tests: [
                 {
                     type: SelectorType.Tag,
                     namespace: null,
-                    name: "\uFFFDa",
+                    name: "\u{FFFD}a",
                 },
             ],
         ],
@@ -513,7 +513,7 @@ export const tests: [
                 {
                     type: SelectorType.Tag,
                     namespace: null,
-                    name: "\uFFFDa",
+                    name: "\u{FFFD}a",
                 },
             ],
         ],
@@ -681,11 +681,63 @@ export const tests: [
                 {
                     type: SelectorType.Pseudo,
                     name: "contains",
-                    data: "(a((foo))))",
+                    data: String.raw`(a((foo\))))`,
                 },
             ],
         ],
         "pseudo selector with escaped data",
+    ],
+    [
+        String.raw`:contains("C:\\Users")`,
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "contains",
+                    data: String.raw`C:\Users`,
+                },
+            ],
+        ],
+        "pseudo selector with an escaped backslash",
+    ],
+    [
+        String.raw`:foo(a\\b)`,
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "foo",
+                    data: String.raw`a\b`,
+                },
+            ],
+        ],
+        "pseudo selector data is unescaped once",
+    ],
+    [
+        String.raw`:contains(\"a\")`,
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "contains",
+                    data: '"a"',
+                },
+            ],
+        ],
+        "pseudo selector with escaped quotes",
+    ],
+    [
+        String.raw`:contains(\'a\')`,
+        [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "contains",
+                    data: "'a'",
+                },
+            ],
+        ],
+        "pseudo selector with escaped single quotes",
     ],
     [
         ":icontains('')",
@@ -970,7 +1022,7 @@ export const tests: [
                     namespace: null,
                     action: AttributeAction.Equals,
                     name: "data-attr",
-                    value: "\u4E00",
+                    value: "\u{4E00}",
                     ignoreCase: IgnoreCaseMode.Unknown,
                 },
             ],
@@ -986,7 +1038,7 @@ export const tests: [
                     namespace: null,
                     action: AttributeAction.Equals,
                     name: "data-attr",
-                    value: "\uD834\uDF06A",
+                    value: "\u{1D306}A",
                     ignoreCase: IgnoreCaseMode.Unknown,
                 },
             ],

@@ -2,6 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tests } from "./__fixtures__/tests.js";
 import { parse } from "./parse.js";
+import {
+    AttributeAction,
+    IgnoreCaseMode,
+    type Selector,
+    SelectorType,
+} from "./types.js";
 
 const broken = [
     "[",
@@ -45,6 +51,40 @@ describe("Parse", () => {
         expect(() => parse(selector)).toThrow(Error);
     });
 
+    it("should not start a name with a brace", () => {
+        expect(() => parse("{x")).toThrow(Error);
+        expect(() => parse(".sandbox }body{background:red}x")).toThrow(
+            "Unmatched selector: }body{background:red}x",
+        );
+    });
+
+    it("should not start a name with an at sign", () => {
+        expect(() => parse("@media")).toThrow(Error);
+        expect(parse(String.raw`\@media`)).toEqual([
+            [{ name: "@media", namespace: null, type: "tag" }],
+        ]);
+    });
+
+    it("should not continue a compound with an opening parenthesis", () => {
+        expect(() => parse("div(x")).toThrow("Unmatched selector: (x");
+        expect(parse(String.raw`div\(x`)).toEqual([
+            [{ name: "div(x", namespace: null, type: "tag" }],
+        ]);
+    });
+
+    it("should report an attribute selector that ends after its name", () => {
+        expect(() => parse("[foo")).toThrow(
+            "Attribute selector didn't terminate",
+        );
+    });
+
+    it("should not start a name with an opening parenthesis", () => {
+        expect(() => parse("ns|(x")).toThrow("Expected name, found |(x");
+        expect(parse(String.raw`ns|\(x`)).toEqual([
+            [{ name: "(x", namespace: "ns", type: "tag" }],
+        ]);
+    });
+
     it("should ignore comments", () => {
         expect(parse("/* comment1 */ /**/ foo /*comment2*/")).toEqual([
             [{ name: "foo", namespace: null, type: "tag" }],
@@ -53,9 +93,124 @@ describe("Parse", () => {
         expect(() => parse("/*/")).toThrowError("Comment was not terminated");
     });
 
+    it.each([
+        ["a /* c */ b", "a b"],
+        ["a > /* c */ b/* c */ c", "a > b c"],
+    ])(
+        "should parse comments as if they were not there — %s",
+        (selector, same) => {
+            expect(parse(selector)).toStrictEqual(parse(same));
+        },
+    );
+
     it("should support legacy pseudo-elements with single colon", () => {
         expect(parse(":before")).toEqual([
             [{ name: "before", data: null, type: "pseudo-element" }],
         ]);
+    });
+
+    it("should parse deeply nested pseudo-selectors", () => {
+        const depth = 100_000;
+        let [[token]] = parse(`${":is(".repeat(depth)}a${")".repeat(depth)}`);
+        let levels = 0;
+
+        while (
+            token.type === SelectorType.Pseudo &&
+            Array.isArray(token.data)
+        ) {
+            [[token]] = token.data;
+            levels++;
+        }
+
+        expect(levels).toBe(depth);
+        expect(token).toStrictEqual({
+            type: "tag",
+            name: "a",
+            namespace: null,
+        });
+    });
+
+    it("should report unclosed deeply nested pseudo-selectors", () => {
+        const selector = `:not(${":has(".repeat(100_000)}a`;
+        expect(() => parse(selector)).toThrow(
+            `Missing closing parenthesis in :has (${selector})`,
+        );
+    });
+});
+
+const attribute = (value: string): Selector[][] => [
+    [
+        {
+            type: SelectorType.Attribute,
+            namespace: null,
+            action: AttributeAction.Equals,
+            name: "title",
+            value,
+            ignoreCase: IgnoreCaseMode.Unknown,
+        },
+    ],
+];
+
+describe("Escapes in quoted values", () => {
+    it.each([
+        ["CRLF", "\r\n"],
+        ["CR", "\r"],
+        ["FF", "\f"],
+    ])("should drop an escaped %s", (_newline, chars) => {
+        expect(parse(`[title="a\\${chars}b"]`)).toStrictEqual(attribute("ab"));
+    });
+
+    it("should drop an escaped LF but keep one after an escaped backslash", () => {
+        expect(parse('[title="a\\\nb\\\\\nc"]')).toStrictEqual(
+            attribute("ab\\\nc"),
+        );
+    });
+
+    it("should drop an escaped LF in a quoted :contains() argument", () => {
+        expect(parse(':contains("a\\\nb")')).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name: "contains", data: "ab" }],
+        ]);
+    });
+});
+
+describe("Hex escapes followed by a CRLF", () => {
+    it("should consume the CRLF in a quoted attribute value", () => {
+        expect(parse('[title="\\41\r\nb"]')).toStrictEqual(attribute("Ab"));
+    });
+
+    it.each([
+        ["a digit", String.raw`\41`, "Ab"],
+        ["an uppercase letter", String.raw`\4A`, "Jb"],
+    ])(
+        "should consume the CRLF after a class name escape ending in %s",
+        (_end, hex, value) => {
+            expect(parse(`.${hex}\r\nb`)).toStrictEqual([
+                [
+                    {
+                        type: SelectorType.Attribute,
+                        namespace: null,
+                        action: AttributeAction.Element,
+                        name: "class",
+                        value,
+                        ignoreCase: IgnoreCaseMode.QuirksMode,
+                    },
+                ],
+            ]);
+        },
+    );
+});
+
+describe("Hex escapes followed by other whitespace", () => {
+    it.each([
+        ["a no-break space", "\u{A0}"],
+        ["an ideographic space", "\u{3000}"],
+    ])("should keep %s in a quoted attribute value", (_space, space) => {
+        expect(parse(String.raw`[title="\4A${space}b"]`)).toStrictEqual(
+            attribute(`J${space}b`),
+        );
+    });
+
+    it("should not end a class name escape with a vertical tab", () => {
+        expect(() => parse(".\\4A\v")).toThrow("Unmatched selector");
     });
 });

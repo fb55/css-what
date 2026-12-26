@@ -1,3 +1,4 @@
+import { attributeActionPrefixes, stripQuotesFromPseudos } from "./parse.js";
 import { AttributeAction, type Selector, SelectorType } from "./types.js";
 
 const attribValueChars = ["\\", '"'];
@@ -32,23 +33,75 @@ const charsToEscapeInName = new Set(
         "/",
         ",",
         ";",
+        "=",
+        "&",
+        "?",
+        "@",
+        "`",
+        "{",
+        "}",
     ].map((c) => c.charCodeAt(0)),
 );
+// A raw U+0080 to U+00AF after the first character can end a name early.
+for (let code = 0x80; code < 0xb0; code++) {
+    charsToEscapeInName.add(code);
+}
+const pseudosWithNumericArguments = new Set([
+    "nth-child",
+    "nth-last-child",
+    "nth-of-type",
+    "nth-last-of-type",
+    "nth-col",
+    "nth-last-col",
+    "heading",
+    // Positional pseudo-classes from jQuery take an integer index.
+    "eq",
+    "nth",
+    "lt",
+    "gt",
+]);
 
 /**
  * Turns `selector` back into a string.
  * @param selector Selector to stringify.
  */
 export function stringify(selector: Selector[][]): string {
-    return selector
-        .map((token) =>
-            token
-                .map((token, index, array) =>
-                    stringifyToken(token, index, array),
-                )
-                .join(""),
-        )
-        .join(", ");
+    let result = "";
+    // Nested selectors (eg. in `:is(…)`) are added to this stack.
+    const stack = [{ selector, group: 0, index: 0 }];
+
+    while (stack.length > 0) {
+        const frame = stack[stack.length - 1];
+        const tokens = frame.selector[frame.group];
+
+        if (frame.group === frame.selector.length) {
+            stack.pop();
+
+            if (stack.length > 0) {
+                result += ")";
+            }
+        } else if (frame.index === tokens.length) {
+            frame.index = 0;
+
+            if (++frame.group < frame.selector.length) {
+                result += ", ";
+            }
+        } else {
+            const token = tokens[frame.index];
+            result += stringifyToken(token, frame.index, tokens);
+
+            if (
+                token.type === SelectorType.Pseudo &&
+                Array.isArray(token.data)
+            ) {
+                stack.push({ selector: token.data, group: 0, index: 0 });
+            }
+
+            frame.index++;
+        }
+    }
+
+    return result;
 }
 
 function stringifyToken(
@@ -98,17 +151,26 @@ function stringifyToken(
         }
 
         case SelectorType.Pseudo: {
+            /*
+             * The parser drops matching quotes around a `:contains()`
+             * argument. `"` is always escaped; escape a leading `'` too.
+             */
             return `:${escapeName(token.name, charsToEscapeInName)}${
                 token.data === null
                     ? ""
-                    : `(${
-                          typeof token.data === "string"
-                              ? escapeName(
-                                    token.data,
-                                    charsToEscapeInPseudoValue,
-                                )
-                              : stringify(token.data)
-                      })`
+                    : typeof token.data === "string"
+                      ? `(${
+                            stripQuotesFromPseudos.has(token.name) &&
+                            token.data.startsWith("'") &&
+                            token.data.endsWith("'")
+                                ? "\\"
+                                : ""
+                        }${escapeName(
+                            token.data,
+                            charsToEscapeInPseudoValue,
+                            !pseudosWithNumericArguments.has(token.name),
+                        )})`
+                      : "("
             }`;
         }
 
@@ -136,43 +198,16 @@ function stringifyToken(
                 return `[${name}]`;
             }
 
-            return `[${name}${getActionValue(token.action)}="${escapeName(
+            const prefix = attributeActionPrefixes.get(token.action);
+            if (prefix === undefined) throw new Error("Shouldn't be here");
+
+            return `[${name}${prefix}="${escapeName(
                 token.value,
                 charsToEscapeInAttributeValue,
+                false,
             )}"${
                 token.ignoreCase === null ? "" : token.ignoreCase ? " i" : " s"
             }]`;
-        }
-    }
-}
-
-function getActionValue(
-    action: Exclude<AttributeAction, AttributeAction.Exists>,
-): string {
-    switch (action) {
-        case AttributeAction.Equals: {
-            return "";
-        }
-        case AttributeAction.Element: {
-            return "~";
-        }
-        case AttributeAction.Start: {
-            return "^";
-        }
-        case AttributeAction.End: {
-            return "$";
-        }
-        case AttributeAction.Any: {
-            return "*";
-        }
-        case AttributeAction.Not: {
-            return "!";
-        }
-        case AttributeAction.Hyphen: {
-            return "|";
-        }
-        default: {
-            throw new Error("Shouldn't be here");
         }
     }
 }
@@ -197,7 +232,11 @@ function getNamespace(namespace: string | null): string {
           }|`;
 }
 
-function escapeName(name: string, charsToEscape: Set<number>): string {
+function escapeName(
+    name: string,
+    charsToEscape: Set<number>,
+    shouldEscapeLeadingDigits = true,
+): string {
     let lastIndex = 0;
     let escapedName = "";
 
@@ -206,15 +245,16 @@ function escapeName(name: string, charsToEscape: Set<number>): string {
         const isDigit = code >= 0x30 && code <= 0x39;
 
         // Hex-escape: null (as FFFD), control chars, DEL, and leading digit/lone hyphen cases
-        const needsHex =
+        const isNeedsHex =
             code <= 0x1f ||
             code === 0x7f ||
-            (isDigit &&
-                (index === 0 ||
-                    (index === 1 && name.charCodeAt(0) === 0x2d))) ||
-            (index === 0 && code === 0x2d && name.length === 1);
+            (shouldEscapeLeadingDigits &&
+                ((isDigit &&
+                    (index === 0 ||
+                        (index === 1 && name.charCodeAt(0) === 0x2d))) ||
+                    (index === 0 && code === 0x2d && name.length === 1)));
 
-        const escaped = needsHex
+        const escaped = isNeedsHex
             ? `\\${code === 0x00 ? "fffd" : code.toString(16)} `
             : charsToEscape.has(code)
               ? `\\${name.charAt(index)}`
