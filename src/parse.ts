@@ -8,9 +8,11 @@ import {
     type TraversalType,
 } from "./types.js";
 
-// eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
-const reName = /^[^#\\{}@(]?(?:\\(?:[\da-f]{1,6}\s?|.)|[\w\u0080-\uFFFF-])+/;
-const reEscape = /\\([\da-f]{1,6}\s?|(\s)|.)/gi;
+// A hex escape consumes one CSS whitespace after it; a CRLF counts as one.
+const reName =
+    // eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
+    /^[^#\\{}@(]?(?:\\(?:[\da-fA-F]{1,6}(?:\r\n|[ \t\n\f\r])?|.|$)|[\w\u0080-\uFFFF-])+/;
+const reEscape = /\\([\da-f]{1,6}(?:\r\n|[ \t\n\f\r])?|(\s)|.|$)/gi;
 
 const enum CharCode {
     LeftParenthesis = 40,
@@ -24,13 +26,8 @@ const enum CharCode {
     DoubleQuote = 34,
     Plus = 43,
     Tilde = 126,
-    QuestionMark = 63,
-    ExclamationMark = 33,
-    Slash = 47,
     Equal = 61,
-    Dollar = 36,
     Pipe = 124,
-    Circumflex = 94,
     Asterisk = 42,
     GreaterThan = 62,
     LessThan = 60,
@@ -47,14 +44,21 @@ const enum CharCode {
     CarriageReturn = 13,
 }
 
-const actionTypes = new Map<number, AttributeAction>([
-    [CharCode.Tilde, AttributeAction.Element],
-    [CharCode.Circumflex, AttributeAction.Start],
-    [CharCode.Dollar, AttributeAction.End],
-    [CharCode.Asterisk, AttributeAction.Any],
-    [CharCode.ExclamationMark, AttributeAction.Not],
-    [CharCode.Pipe, AttributeAction.Hyphen],
+/** Operator before `=` for each attribute action that compares a value. */
+export const attributeActionPrefixes: Map<AttributeAction, string> = new Map([
+    [AttributeAction.Equals, ""],
+    [AttributeAction.Element, "~"],
+    [AttributeAction.Start, "^"],
+    [AttributeAction.End, "$"],
+    [AttributeAction.Any, "*"],
+    [AttributeAction.Not, "!"],
+    [AttributeAction.Hyphen, "|"],
 ]);
+
+const actionTypes = new Map<number, AttributeAction>();
+for (const [action, prefix] of attributeActionPrefixes) {
+    if (prefix) actionTypes.set(prefix.charCodeAt(0), action);
+}
 
 // Pseudos, whose data property is parsed as well.
 const unpackPseudos = new Set([
@@ -105,9 +109,18 @@ export function isTraversal(selector: Selector): selector is Traversal {
     }
 }
 
-const stripQuotesFromPseudos = new Set(["contains", "icontains"]);
+/** Pseudo-classes whose argument loses matching quotes at both ends. */
+export const stripQuotesFromPseudos: Set<string> = new Set([
+    "contains",
+    "icontains",
+]);
 
 function funescape(_: string, escaped: string, escapedWhitespace?: string) {
+    // A backslash at EOF (an empty escape) is a parse error → U+FFFD.
+    if (escaped === "") {
+        return "\u{FFFD}";
+    }
+
     const codePoint = Number.parseInt(escaped, 16);
 
     // NaN means non-codepoint (e.g., \X where X is not hex)
@@ -115,8 +128,12 @@ function funescape(_: string, escaped: string, escapedWhitespace?: string) {
         return escaped;
     }
 
-    // Per CSS spec: U+0000 and out-of-range values → U+FFFD
-    if (codePoint === 0 || codePoint > 0x10_ff_ff) {
+    // Per CSS spec: U+0000, surrogates and out-of-range values → U+FFFD
+    if (
+        codePoint === 0 ||
+        (codePoint >= 0xd8_00 && codePoint <= 0xdf_ff) ||
+        codePoint > 0x10_ff_ff
+    ) {
         return "\u{FFFD}";
     }
 
@@ -124,8 +141,31 @@ function funescape(_: string, escaped: string, escapedWhitespace?: string) {
 }
 
 function unescapeCSS(cssString: string) {
+    if (!cssString.includes("\\")) {
+        return cssString;
+    }
+
     // eslint-disable-next-line unicorn/no-unsafe-string-replacement -- replacement is a function, not a string with `$` patterns; this is safe
     return cssString.replace(reEscape, funescape);
+}
+
+/**
+ * In a string, a backslash before a newline (LF, CRLF, CR or FF) adds nothing.
+ * One at the end is kept; other escapes match `reEscape`.
+ */
+const reStringEscape = new RegExp(
+    String.raw`\\(?:\r\n|[\n\f\r])|(?!\\$)(?:${reEscape.source})`,
+    reEscape.flags,
+);
+
+function unescapeCSSString(cssString: string) {
+    return cssString.replace(
+        reStringEscape,
+        (match, escaped?: string, escapedWhitespace?: string) =>
+            escaped === undefined
+                ? ""
+                : funescape(match, escaped, escapedWhitespace),
+    );
 }
 
 function isQuote(c: number): boolean {
@@ -219,9 +259,7 @@ function parseSelector(
                     counter -= 1;
 
                     if (counter === 0) {
-                        return unescapeCSS(
-                            selector.slice(start, selectorIndex++),
-                        );
+                        return selector.slice(start, selectorIndex++);
                     }
 
                     // eslint-disable-next-line unicorn/no-break-in-nested-loop
@@ -233,22 +271,17 @@ function parseSelector(
         throw new Error("Parenthesis not matched");
     }
 
-    function ensureNotTraversal() {
-        if (tokens.length > 0 && isTraversal(tokens[tokens.length - 1])) {
-            throw new Error("Did not expect successive traversals.");
-        }
-    }
-
     function addTraversal(type: TraversalType) {
-        if (
-            tokens.length > 0 &&
-            tokens[tokens.length - 1].type === SelectorType.Descendant
-        ) {
-            tokens[tokens.length - 1].type = type;
+        const last = tokens.at(-1);
+
+        if (last?.type === SelectorType.Descendant) {
+            last.type = type;
             return;
         }
 
-        ensureNotTraversal();
+        if (last && isTraversal(last)) {
+            throw new Error("Did not expect successive traversals.");
+        }
 
         tokens.push({ type });
     }
@@ -272,10 +305,7 @@ function parseSelector(
      * picked up from here.
      */
     function finalizeSubselector() {
-        if (
-            tokens.length > 0 &&
-            tokens[tokens.length - 1].type === SelectorType.Descendant
-        ) {
+        if (tokens.at(-1)?.type === SelectorType.Descendant) {
             tokens.pop();
         }
 
@@ -309,14 +339,7 @@ function parseSelector(
             case CharCode.NewLine:
             case CharCode.FormFeed:
             case CharCode.CarriageReturn: {
-                if (
-                    tokens.length === 0 ||
-                    tokens[0].type !== SelectorType.Descendant
-                ) {
-                    ensureNotTraversal();
-                    tokens.push({ type: SelectorType.Descendant });
-                }
-
+                tokens.push({ type: SelectorType.Descendant });
                 stripWhitespace(1);
                 // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
@@ -442,7 +465,7 @@ function parseSelector(
                             throw new Error("Attribute value didn't end");
                         }
 
-                        value = unescapeCSS(
+                        value = unescapeCSSString(
                             selector.slice(sectionStart, selectorIndex),
                         );
                         selectorIndex += 1;
@@ -518,7 +541,7 @@ function parseSelector(
                         data:
                             selector.charCodeAt(selectorIndex) ===
                             CharCode.LeftParenthesis
-                                ? readValueWithParenthesis()
+                                ? unescapeCSS(readValueWithParenthesis())
                                 : null,
                     });
                     // eslint-disable-next-line unicorn/no-break-in-nested-loop
@@ -560,19 +583,14 @@ function parseSelector(
                         }
                     } else {
                         data = readValueWithParenthesis();
+                        const quot = data.charCodeAt(0);
 
-                        if (stripQuotesFromPseudos.has(name)) {
-                            const quot = data.charCodeAt(0);
-
-                            if (
-                                quot === data.charCodeAt(data.length - 1) &&
-                                isQuote(quot)
-                            ) {
-                                data = data.slice(1, -1);
-                            }
-                        }
-
-                        data = unescapeCSS(data);
+                        data =
+                            stripQuotesFromPseudos.has(name) &&
+                            quot === data.charCodeAt(data.length - 1) &&
+                            isQuote(quot)
+                                ? unescapeCSSString(data.slice(1, -1))
+                                : unescapeCSS(data);
                     }
                 }
 
@@ -604,8 +622,11 @@ function parseSelector(
 
                     selectorIndex = endIndex + 2;
 
-                    // Remove leading whitespace
-                    if (tokens.length === 0) {
+                    // Remove whitespace at the start or after a traversal
+                    if (
+                        tokens.length === 0 ||
+                        isTraversal(tokens[tokens.length - 1])
+                    ) {
                         stripWhitespace(0);
                     }
 

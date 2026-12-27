@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tests } from "./__fixtures__/tests.js";
 import { parse, stringify } from "./index.js";
-import { type Selector, SelectorType } from "./types.js";
+import {
+    type AttributeAction,
+    type AttributeSelector,
+    type Selector,
+    SelectorType,
+} from "./types.js";
 
 describe("Stringify & re-parse", () => {
     it.each(tests)("%s", (_selector, expected) => {
@@ -34,6 +39,15 @@ describe("Stringify", () => {
 
         expect(stringify(selector)).toBe(
             `${":is(".repeat(depth)}a${")".repeat(depth)}`,
+        );
+    });
+
+    it("should reject an unknown attribute action", () => {
+        const selector = parse("[a=b]")[0][0] as AttributeSelector;
+        const action = "unknown" as AttributeAction;
+
+        expect(() => stringify([[{ ...selector, action }]])).toThrow(
+            "Shouldn't be here",
         );
     });
 });
@@ -71,10 +85,41 @@ describe("Stringify CSS spec compliance", () => {
 });
 
 describe("Stringify pseudo-class arguments", () => {
-    it.each([":nth-child(1)", ":nth-child(-1)"])(
-        "preserves the numeric argument in %s",
+    it.each([
+        ":nth-child(1)",
+        ":nth-child(-1)",
+        ":nth-col(2n+1)",
+        ":nth-last-col(-2n+1)",
+        ":heading(1, 3)",
+    ])("preserves the numeric argument in %s", (selector) =>
+        expect(stringify(parse(selector))).toBe(selector),
+    );
+
+    it.each([":eq(1)", ":eq(-1)", ":nth(1)", ":lt(1)", ":gt(1)"])(
+        "preserves the jQuery positional index in %s",
         (selector) => expect(stringify(parse(selector))).toBe(selector),
     );
+
+    it.each([
+        ":contains(1)",
+        ":contains(-1foo)",
+        ":contains(-)",
+        ":icontains(2n)",
+    ])("preserves the text argument in %s", (selector) =>
+        expect(stringify(parse(selector))).toBe(selector),
+    );
+});
+
+describe("Stringify quoted attribute values", () => {
+    it.each(['[data-id="123"]', '[tabindex="-1"]', '[data-sign="-"]'])(
+        "does not apply identifier digit/hyphen escaping to %s",
+        (selector) => expect(stringify(parse(selector))).toBe(selector),
+    );
+
+    it("still escapes quotes, backslashes, and control characters in digit-leading attribute values", () => {
+        const selector = String.raw`[data-val="1\"2\\3\1 \a \7f "]`;
+        expect(stringify(parse(selector))).toBe(selector);
+    });
 });
 
 describe("Stringify round-trips special characters in identifiers", () => {
@@ -85,6 +130,8 @@ describe("Stringify round-trips special characters in identifiers", () => {
         String.raw`.w-1\/2`,
         String.raw`#a\?b`,
         String.raw`.a\@b`,
+        String.raw`[a\80 b]`,
+        String.raw`.a\af b`,
     ];
     it.each(selectors)("%s", (selector) => {
         const original = parse(selector);
