@@ -994,6 +994,38 @@ export const tests: [
         "Long numeric escape (non-BMP)",
     ],
     [
+        String.raw`[data-attr=\31 23\. i]`,
+        [
+            [
+                {
+                    type: SelectorType.Attribute,
+                    namespace: null,
+                    action: AttributeAction.Equals,
+                    name: "data-attr",
+                    value: "123.",
+                    ignoreCase: IgnoreCaseMode.IgnoreCase,
+                },
+            ],
+        ],
+        "Unquoted numeric escape with trailing space, and a space that ends the value",
+    ],
+    [
+        String.raw`[data-attr=\31 i]`,
+        [
+            [
+                {
+                    type: SelectorType.Attribute,
+                    namespace: null,
+                    action: AttributeAction.Equals,
+                    name: "data-attr",
+                    value: "1i",
+                    ignoreCase: IgnoreCaseMode.Unknown,
+                },
+            ],
+        ],
+        "Unquoted numeric escape with trailing space, followed by an `i`",
+    ],
+    [
         "fOo[baR]",
         [
             [

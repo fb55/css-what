@@ -486,12 +486,18 @@ function parseSelector(
                             selector.charCodeAt(selectorIndex) !==
                                 CharCode.RightSquareBracket
                         ) {
-                            selectorIndex +=
-                                // Skip next character if it is escaped
+                            if (
                                 selector.charCodeAt(selectorIndex) ===
                                 CharCode.BackSlash
-                                    ? 2
-                                    : 1;
+                            ) {
+                                // Skip the whole escape, a hex escape can end with whitespace
+                                reEscape.lastIndex = selectorIndex;
+                                selectorIndex = reEscape.test(selector)
+                                    ? reEscape.lastIndex
+                                    : selector.length;
+                            } else {
+                                selectorIndex += 1;
+                            }
                         }
 
                         value = unescapeCSS(
