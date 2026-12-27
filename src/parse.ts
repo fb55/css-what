@@ -26,8 +26,6 @@ const enum CharCode {
     DoubleQuote = 34,
     Plus = 43,
     Tilde = 126,
-    QuestionMark = 63,
-    Slash = 47,
     Equal = 61,
     Pipe = 124,
     Asterisk = 42,
@@ -264,22 +262,17 @@ function parseSelector(
         throw new Error("Parenthesis not matched");
     }
 
-    function ensureNotTraversal() {
-        if (tokens.length > 0 && isTraversal(tokens[tokens.length - 1])) {
-            throw new Error("Did not expect successive traversals.");
-        }
-    }
-
     function addTraversal(type: TraversalType) {
-        if (
-            tokens.length > 0 &&
-            tokens[tokens.length - 1].type === SelectorType.Descendant
-        ) {
-            tokens[tokens.length - 1].type = type;
+        const last = tokens.at(-1);
+
+        if (last?.type === SelectorType.Descendant) {
+            last.type = type;
             return;
         }
 
-        ensureNotTraversal();
+        if (last && isTraversal(last)) {
+            throw new Error("Did not expect successive traversals.");
+        }
 
         tokens.push({ type });
     }
@@ -303,10 +296,7 @@ function parseSelector(
      * picked up from here.
      */
     function finalizeSubselector() {
-        if (
-            tokens.length > 0 &&
-            tokens[tokens.length - 1].type === SelectorType.Descendant
-        ) {
+        if (tokens.at(-1)?.type === SelectorType.Descendant) {
             tokens.pop();
         }
 
@@ -340,14 +330,7 @@ function parseSelector(
             case CharCode.NewLine:
             case CharCode.FormFeed:
             case CharCode.CarriageReturn: {
-                if (
-                    tokens.length === 0 ||
-                    tokens[0].type !== SelectorType.Descendant
-                ) {
-                    ensureNotTraversal();
-                    tokens.push({ type: SelectorType.Descendant });
-                }
-
+                tokens.push({ type: SelectorType.Descendant });
                 stripWhitespace(1);
                 // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
