@@ -54,6 +54,8 @@ describe("Stringify", () => {
 
 describe("Stringify CSS spec compliance", () => {
     const escapeCases: [string, string, string][] = [
+        ["card.title", String.raw`card\.title`, "dot inside name"],
+        ["1card", String.raw`\31 card`, "digit before letters"],
         ["1foo", String.raw`\31 foo`, "leading digit"],
         ["-1foo", String.raw`-\31 foo`, "leading hyphen+digit"],
         ["-", String.raw`\2d `, "lone hyphen"],
@@ -76,12 +78,15 @@ describe("Stringify CSS spec compliance", () => {
         expect(stringify(ast)).toBe(expected);
     });
 
-    it.each(["--foo", "-foo"])("should not escape %s", (name) => {
-        const ast = [
-            [{ type: SelectorType.Tag as const, name, namespace: null }],
-        ];
-        expect(stringify(ast)).toBe(name);
-    });
+    it.each(["--foo", "-foo", "card__title-2", "_X9aB"])(
+        "should not escape %s",
+        (name) => {
+            const ast = [
+                [{ type: SelectorType.Tag as const, name, namespace: null }],
+            ];
+            expect(stringify(ast)).toBe(name);
+        },
+    );
 });
 
 describe("Stringify pseudo-class arguments", () => {
