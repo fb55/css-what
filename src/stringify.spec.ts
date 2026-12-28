@@ -108,6 +108,26 @@ describe("Stringify pseudo-class arguments", () => {
     ])("preserves the text argument in %s", (selector) =>
         expect(stringify(parse(selector))).toBe(selector),
     );
+
+    it.each([
+        ":nth-child(2 of :not(.a))",
+        ':nth-child(1 of [title="b"])',
+        ':lang("en", fr)',
+        "::slotted(span:not(.a))",
+    ])("preserves paired parentheses and quotes in %s", (selector) =>
+        expect(stringify(parse(selector))).toBe(selector),
+    );
+
+    it.each([
+        String.raw`:foo(\()`,
+        String.raw`:foo(\)\()`,
+        String.raw`:foo(a\"b)`,
+        String.raw`:foo(\"\(\"\))`,
+        String.raw`:foo(it's \(a\))`,
+        String.raw`:contains(a \(b\))`,
+    ])("escapes other parentheses and quotes in %s", (selector) =>
+        expect(stringify(parse(selector))).toBe(selector),
+    );
 });
 
 describe("Stringify quoted attribute values", () => {

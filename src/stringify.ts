@@ -10,6 +10,7 @@ const charsToEscapeInAttributeValue = new Set(
 const charsToEscapeInPseudoValue = new Set(
     pseudoValueChars.map((c) => c.charCodeAt(0)),
 );
+const charsToEscapeInPairedValue = new Set(["\\".charCodeAt(0)]);
 const charsToEscapeInName = new Set(
     [
         ...pseudoValueChars,
@@ -146,7 +147,7 @@ function stringifyToken(
             return `::${escapeName(token.name, charsToEscapeInName)}${
                 token.data === null
                     ? ""
-                    : `(${escapeName(token.data, charsToEscapeInPseudoValue)})`
+                    : `(${escapeName(token.data, getArgumentCharsToEscape(token.data))})`
             }`;
         }
 
@@ -167,7 +168,9 @@ function stringifyToken(
                                 : ""
                         }${escapeName(
                             token.data,
-                            charsToEscapeInPseudoValue,
+                            stripQuotesFromPseudos.has(token.name)
+                                ? charsToEscapeInPseudoValue
+                                : getArgumentCharsToEscape(token.data),
                             !(
                                 pseudosWithNumericArguments.has(token.name) ||
                                 stripQuotesFromPseudos.has(token.name)
@@ -213,6 +216,32 @@ function stringifyToken(
             }]`;
         }
     }
+}
+
+/**
+ * Paired parentheses and quotes are part of the argument's syntax, eg. in
+ * `:nth-child(2 of :not(.a))`. Escaping them would change its meaning.
+ * @param data Argument to check.
+ */
+function getArgumentCharsToEscape(data: string): Set<number> {
+    let depth = 0;
+    let quote = "";
+
+    for (const char of data) {
+        if (char === "(" || char === ")") {
+            depth += char === "(" ? 1 : -1;
+            // The parser also counts parentheses inside of quotes.
+            if (depth < 0 || quote !== "") return charsToEscapeInPseudoValue;
+        } else if (char === quote) {
+            quote = "";
+        } else if (quote === "" && (char === '"' || char === "'")) {
+            quote = char;
+        }
+    }
+
+    return depth === 0 && quote === ""
+        ? charsToEscapeInPairedValue
+        : charsToEscapeInPseudoValue;
 }
 
 function getNamespacedName(token: {
