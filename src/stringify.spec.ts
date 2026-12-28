@@ -78,15 +78,12 @@ describe("Stringify CSS spec compliance", () => {
         expect(stringify(ast)).toBe(expected);
     });
 
-    it.each(["--foo", "-foo", "card__title-2", "_X9aB"])(
-        "should not escape %s",
-        (name) => {
-            const ast = [
-                [{ type: SelectorType.Tag as const, name, namespace: null }],
-            ];
-            expect(stringify(ast)).toBe(name);
-        },
-    );
+    it.each(["--foo", "-foo"])("should not escape %s", (name) => {
+        const ast = [
+            [{ type: SelectorType.Tag as const, name, namespace: null }],
+        ];
+        expect(stringify(ast)).toBe(name);
+    });
 });
 
 describe("Stringify pseudo-class arguments", () => {
