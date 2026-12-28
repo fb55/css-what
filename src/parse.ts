@@ -286,6 +286,31 @@ function parseSelector(
         tokens.push({ type });
     }
 
+    /**
+     * A compound selector has at most one type selector, so a second tag or
+     * universal selector in the same compound is a parse error.
+     * @param tokens Tokens of the selector being parsed.
+     * @param selector The selector being parsed, for the error message.
+     */
+    function assertNoTypeSelector(tokens: Selector[], selector: string) {
+        for (let index = tokens.length - 1; index >= 0; index--) {
+            const token = tokens[index];
+
+            if (isTraversal(token)) {
+                return;
+            }
+
+            if (
+                token.type === SelectorType.Tag ||
+                token.type === SelectorType.Universal
+            ) {
+                throw new Error(
+                    `Did not expect a second type selector in ${selector}`,
+                );
+            }
+        }
+    }
+
     function addSpecialAttribute(name: string, action: AttributeAction) {
         tokens.push({
             type: SelectorType.Attribute,
@@ -683,6 +708,8 @@ function parseSelector(
                         name = getName(1);
                     }
                 }
+
+                assertNoTypeSelector(tokens, selector);
 
                 tokens.push(
                     name === "*"

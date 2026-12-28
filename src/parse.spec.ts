@@ -103,6 +103,24 @@ describe("Parse", () => {
         },
     );
 
+    it("should reject a second type selector in one compound", () => {
+        // The comment separates the two names, so this is two type selectors.
+        expect(() => parse("a/**/b")).toThrow(
+            "Did not expect a second type selector",
+        );
+        expect(() => parse("a/* c */b")).toThrow(
+            "Did not expect a second type selector",
+        );
+        expect(() => parse(":is(a/**/b)")).toThrow(
+            "Did not expect a second type selector",
+        );
+
+        // A comment where the compound can continue is still fine.
+        expect(parse("a/**/.x")).toStrictEqual(parse("a.x"));
+        expect(parse("a /**/b")).toStrictEqual(parse("a b"));
+        expect(parse("a/*x*/>b")).toStrictEqual(parse("a > b"));
+    });
+
     it("should support legacy pseudo-elements with single colon", () => {
         expect(parse(":before")).toEqual([
             [{ name: "before", data: null, type: "pseudo-element" }],
