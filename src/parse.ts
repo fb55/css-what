@@ -309,6 +309,11 @@ function parseSelector(
             tokens.pop();
         }
 
+        const last = tokens.at(-1);
+        if (last && isTraversal(last)) {
+            throw new Error("Selector cannot end with a traversal.");
+        }
+
         if (tokens.length === 0) {
             throw new Error("Empty sub-selector");
         }

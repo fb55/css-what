@@ -31,6 +31,11 @@ const broken = [
     "#",
     "##foo",
     "/*",
+    "div >",
+    "div +",
+    "div ~",
+    "div > , span",
+    ":has(div >)",
 ];
 
 describe("Parse", () => {
