@@ -647,6 +647,48 @@ function parseSelector(
 
                     selectorIndex = endIndex + 2;
 
+                    /*
+                     * A comment between a type selector and the `|` after it
+                     * does not separate them, so the prefix is still open.
+                     */
+                    const prefix = tokens.at(-1);
+
+                    if (
+                        prefix !== undefined &&
+                        (prefix.type === SelectorType.Tag ||
+                            prefix.type === SelectorType.Universal) &&
+                        selector.charCodeAt(selectorIndex) === CharCode.Pipe &&
+                        selector.charCodeAt(selectorIndex + 1) !== CharCode.Pipe
+                    ) {
+                        tokens.pop();
+                        selectorIndex += 1;
+
+                        const namespace =
+                            prefix.type === SelectorType.Universal
+                                ? "*"
+                                : prefix.name;
+
+                        if (
+                            selector.charCodeAt(selectorIndex) ===
+                            CharCode.Asterisk
+                        ) {
+                            tokens.push({
+                                type: SelectorType.Universal,
+                                namespace,
+                            });
+                            selectorIndex += 1;
+                        } else {
+                            tokens.push({
+                                type: SelectorType.Tag,
+                                name: getName(0),
+                                namespace,
+                            });
+                        }
+
+                        // eslint-disable-next-line unicorn/no-break-in-nested-loop
+                        break;
+                    }
+
                     // Remove whitespace at the start or after a traversal
                     if (
                         tokens.length === 0 ||

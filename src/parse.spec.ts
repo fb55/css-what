@@ -115,10 +115,26 @@ describe("Parse", () => {
             "Did not expect a second type selector",
         );
 
+        // A universal selector is a type selector too.
+        expect(() => parse("a/**/*")).toThrow(
+            "Did not expect a second type selector",
+        );
+        expect(() => parse("*/**/*")).toThrow(
+            "Did not expect a second type selector",
+        );
+        expect(() => parse(":is(a/**/*)")).toThrow(
+            "Did not expect a second type selector",
+        );
+
         // A comment where the compound can continue is still fine.
         expect(parse("a/**/.x")).toStrictEqual(parse("a.x"));
         expect(parse("a /**/b")).toStrictEqual(parse("a b"));
         expect(parse("a/*x*/>b")).toStrictEqual(parse("a > b"));
+
+        // A comment does not separate a namespace prefix from its `|`.
+        expect(parse("svg/**/|a")).toStrictEqual(parse("svg|a"));
+        expect(parse("*/**/|a")).toStrictEqual(parse("*|a"));
+        expect(parse("svg/**/|*")).toStrictEqual(parse("svg|*"));
     });
 
     it("should support legacy pseudo-elements with single colon", () => {
