@@ -1052,6 +1052,22 @@ export const tests: [
         "Unquoted numeric escape with trailing space, followed by an `i`",
     ],
     [
+        String.raw`[data-attr=\31 2\33  i]`,
+        [
+            [
+                {
+                    type: SelectorType.Attribute,
+                    namespace: null,
+                    action: AttributeAction.Equals,
+                    name: "data-attr",
+                    value: "123",
+                    ignoreCase: IgnoreCaseMode.IgnoreCase,
+                },
+            ],
+        ],
+        "Unquoted numeric escape with two trailing spaces, followed by a flag",
+    ],
+    [
         "fOo[baR]",
         [
             [

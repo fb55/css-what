@@ -482,11 +482,13 @@ function parseSelector(
                                 selector.charCodeAt(selectorIndex) ===
                                 CharCode.BackSlash
                             ) {
-                                // Skip the whole escape, a hex escape can end with whitespace
+                                /*
+                                 * Skip the whole escape, a hex escape can end with whitespace.
+                                 * `reEscape` matches at every backslash.
+                                 */
                                 reEscape.lastIndex = selectorIndex;
-                                selectorIndex = reEscape.test(selector)
-                                    ? reEscape.lastIndex
-                                    : selector.length;
+                                reEscape.test(selector);
+                                selectorIndex = reEscape.lastIndex;
                             } else {
                                 selectorIndex += 1;
                             }
