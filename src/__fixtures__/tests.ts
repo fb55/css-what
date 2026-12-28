@@ -519,6 +519,32 @@ export const tests: [
         ],
         "out-of-range escape replaced with U+FFFD",
     ],
+    [
+        String.raw`\d800 x`,
+        [
+            [
+                {
+                    type: SelectorType.Tag,
+                    namespace: null,
+                    name: "\u{FFFD}x",
+                },
+            ],
+        ],
+        "surrogate escape replaced with U+FFFD",
+    ],
+    [
+        "ab\\",
+        [
+            [
+                {
+                    type: SelectorType.Tag,
+                    namespace: null,
+                    name: "ab\u{FFFD}",
+                },
+            ],
+        ],
+        "trailing backslash at EOF replaced with U+FFFD",
+    ],
 
     // Pseudo elements
     [
