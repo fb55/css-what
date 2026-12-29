@@ -1,3 +1,4 @@
+import { attributeActionPrefixes, stripQuotesFromPseudos } from "./parse.js";
 import { AttributeAction, type Selector, SelectorType } from "./types.js";
 
 const attribValueChars = ["\\", '"'];
@@ -150,14 +151,27 @@ function stringifyToken(
         }
 
         case SelectorType.Pseudo: {
+            /*
+             * The parser drops matching quotes around a `:contains()`
+             * argument. `"` is always escaped; escape a leading `'` too.
+             */
             return `:${escapeName(token.name, charsToEscapeInName)}${
                 token.data === null
                     ? ""
                     : typeof token.data === "string"
-                      ? `(${escapeName(
+                      ? `(${
+                            stripQuotesFromPseudos.has(token.name) &&
+                            token.data.startsWith("'") &&
+                            token.data.endsWith("'")
+                                ? "\\"
+                                : ""
+                        }${escapeName(
                             token.data,
                             charsToEscapeInPseudoValue,
-                            !pseudosWithNumericArguments.has(token.name),
+                            !(
+                                pseudosWithNumericArguments.has(token.name) ||
+                                stripQuotesFromPseudos.has(token.name)
+                            ),
                         )})`
                       : "("
             }`;
@@ -187,44 +201,16 @@ function stringifyToken(
                 return `[${name}]`;
             }
 
-            return `[${name}${getActionValue(token.action)}="${escapeName(
+            const prefix = attributeActionPrefixes.get(token.action);
+            if (prefix === undefined) throw new Error("Shouldn't be here");
+
+            return `[${name}${prefix}="${escapeName(
                 token.value,
                 charsToEscapeInAttributeValue,
                 false,
             )}"${
                 token.ignoreCase === null ? "" : token.ignoreCase ? " i" : " s"
             }]`;
-        }
-    }
-}
-
-function getActionValue(
-    action: Exclude<AttributeAction, AttributeAction.Exists>,
-): string {
-    switch (action) {
-        case AttributeAction.Equals: {
-            return "";
-        }
-        case AttributeAction.Element: {
-            return "~";
-        }
-        case AttributeAction.Start: {
-            return "^";
-        }
-        case AttributeAction.End: {
-            return "$";
-        }
-        case AttributeAction.Any: {
-            return "*";
-        }
-        case AttributeAction.Not: {
-            return "!";
-        }
-        case AttributeAction.Hyphen: {
-            return "|";
-        }
-        default: {
-            throw new Error("Shouldn't be here");
         }
     }
 }

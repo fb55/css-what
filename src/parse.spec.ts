@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { tests } from "./__fixtures__/tests.js";
 import { parse } from "./parse.js";
 import { stringify } from "./stringify.js";
-import { SelectorType } from "./types.js";
+import {
+    AttributeAction,
+    IgnoreCaseMode,
+    type Selector,
+    SelectorType,
+} from "./types.js";
 
 const broken = [
     "[",
@@ -66,6 +71,12 @@ describe("Parse", () => {
         expect(parse(String.raw`div\(x`)).toEqual([
             [{ name: "div(x", namespace: null, type: "tag" }],
         ]);
+    });
+
+    it("should report an attribute selector that ends after its name", () => {
+        expect(() => parse("[foo")).toThrow(
+            "Attribute selector didn't terminate",
+        );
     });
 
     it("should not start a name with an opening parenthesis", () => {
@@ -220,5 +231,88 @@ describe("Forgiving selector lists", () => {
         ":is(a, ??",
     ])("still rejects %s", (input) => {
         expect(() => parse(input, options)).toThrow();
+    });
+});
+
+const attribute = (value: string): Selector[][] => [
+    [
+        {
+            type: SelectorType.Attribute,
+            namespace: null,
+            action: AttributeAction.Equals,
+            name: "title",
+            value,
+            ignoreCase: IgnoreCaseMode.Unknown,
+        },
+    ],
+];
+
+describe("Escapes in quoted values", () => {
+    it.each([
+        ["CRLF", "\r\n"],
+        ["CR", "\r"],
+        ["FF", "\f"],
+    ])("should drop an escaped %s", (_newline, chars) => {
+        expect(parse(`[title="a\\${chars}b"]`)).toStrictEqual(attribute("ab"));
+    });
+
+    it("should drop an escaped LF but keep one after an escaped backslash", () => {
+        expect(parse('[title="a\\\nb\\\\\nc"]')).toStrictEqual(
+            attribute("ab\\\nc"),
+        );
+    });
+
+    it("should drop an escaped LF in a quoted :contains() argument", () => {
+        expect(parse(':contains("a\\\nb")')).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name: "contains", data: "ab" }],
+        ]);
+    });
+
+    it("should keep a backslash at the end of a quoted :contains() argument", () => {
+        expect(parse(String.raw`:contains("a\")`)).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name: "contains", data: "a\\" }],
+        ]);
+    });
+});
+
+describe("Hex escapes followed by a CRLF", () => {
+    it("should consume the CRLF in a quoted attribute value", () => {
+        expect(parse('[title="\\41\r\nb"]')).toStrictEqual(attribute("Ab"));
+    });
+
+    it.each([
+        ["a digit", String.raw`\41`, "Ab"],
+        ["an uppercase letter", String.raw`\4A`, "Jb"],
+    ])(
+        "should consume the CRLF after a class name escape ending in %s",
+        (_end, hex, value) => {
+            expect(parse(`.${hex}\r\nb`)).toStrictEqual([
+                [
+                    {
+                        type: SelectorType.Attribute,
+                        namespace: null,
+                        action: AttributeAction.Element,
+                        name: "class",
+                        value,
+                        ignoreCase: IgnoreCaseMode.QuirksMode,
+                    },
+                ],
+            ]);
+        },
+    );
+});
+
+describe("Hex escapes followed by other whitespace", () => {
+    it.each([
+        ["a no-break space", "\u{A0}"],
+        ["an ideographic space", "\u{3000}"],
+    ])("should keep %s in a quoted attribute value", (_space, space) => {
+        expect(parse(String.raw`[title="\4A${space}b"]`)).toStrictEqual(
+            attribute(`J${space}b`),
+        );
+    });
+
+    it("should not end a class name escape with a vertical tab", () => {
+        expect(() => parse(".\\4A\v")).toThrow("Unmatched selector");
     });
 });
