@@ -147,6 +147,12 @@ describe("Stringify pseudo-class arguments", () => {
             );
         },
     );
+
+    it("does not use the quotes of a renamed pseudo-class", () => {
+        const ast = parse(':contains("2n+1")');
+        (ast[0][0] as PseudoSelector).name = "nth-child";
+        expect(stringify(ast)).toBe(":nth-child(2n+1)");
+    });
 });
 
 describe("Stringify quoted attribute values", () => {

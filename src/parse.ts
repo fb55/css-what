@@ -621,7 +621,11 @@ function parseSelector(
                 };
                 tokens.push(pseudo);
 
-                if (source !== undefined) {
+                /*
+                 * Where quotes are dropped, the source no longer fits
+                 * when the token is renamed.
+                 */
+                if (source !== undefined && !stripQuotesFromPseudos.has(name)) {
                     argumentSources.set(pseudo, { data, source });
                 }
 
