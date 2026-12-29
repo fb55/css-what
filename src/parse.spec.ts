@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tests } from "./__fixtures__/tests.js";
-import { parse } from "./parse.js";
+import { parse } from "./index.js";
 import { stringify } from "./stringify.js";
 import {
     AttributeAction,
@@ -159,9 +159,61 @@ describe("Forgiving selector lists", () => {
         [':is(??[x="),"], .keep)', ":is(.keep)"],
         [String.raw`:is(??\,x/*,)*/, b)`, ":is(b)"],
         [':where("a,b", c)', ":where(c)"],
+        [':is(ol, :foo("a", ")"), ul)', ":is(ol,ul)"],
+        [":is(ol, :foo(/*)*/), ul)", ":is(ol,ul)"],
+        [":is(ol, :foo([)]), ul)", ":is(ol,ul)"],
+        [":is(ol, url(a'b), ul)", ":is(ol,ul)"],
+        [String.raw`:is(ol, u\72l(a'b), ul)`, ":is(ol,ul)"],
+        [String.raw`:is(ol, \55 \r\00006C(a'b), ul)`, ":is(ol,ul)"],
+        [String.raw`:is(ol, \66 url(a'), '), ul)`, ":is(ol,ul)"],
+        [":is(ol, <!--url(a'b), ul)", ":is(ol,ul)"],
+        [String.raw`:is(ol, ??, :foo\(, ul)`, String.raw`:is(ol,:foo\(,ul)`],
+        [':is([title="A\\\nb"], ??, ul)', ':is([title="Ab"],ul)'],
+        [':is([title="A\\42\nb"], ??, ul)', ':is([title="ABb"],ul)'],
     ])("keeps the surviving branches of %s", (input, expected) => {
         expect(() => parse(input)).toThrow();
         expect(parse(input, options)).toStrictEqual(parse(expected));
+    });
+
+    it("keeps nested lists in their places", () => {
+        expect(
+            parse(
+                ":is(a:is(??, b):where(c, ??), :not(d, :is(e, #))) :is(f, ??)",
+                options,
+            ),
+        ).toStrictEqual(parse(":is(a:is(b):where(c), :not(d, :is(e))) :is(f)"));
+    });
+
+    it("drops a selector if the strict parser reads a nested list as text", () => {
+        const input = ':is(ol, :foo("("):is(ul):foo(")"))';
+        expect(parse(input, options)).toStrictEqual(parse(":is(ol)"));
+    });
+
+    it.each([
+        [String.raw`:is(a) :foo(/*):is(\0 _):foo(*/)`],
+        [
+            ":is(a) :foo(/*):is(\u{0}_):foo(*/)",
+            ":is(a) :foo(/*):is(\u{FFFD}_):foo(*/)",
+        ],
+    ])(
+        "does not take a name in %j for a nested list",
+        (input, expected = input) => {
+            expect(parse(input, options)).toStrictEqual(parse(expected));
+        },
+    );
+
+    it("handles deeply nested lists", () => {
+        const depth = 20_000;
+        let selectors = parse(
+            `${":is(??,".repeat(depth)}a${")".repeat(depth)}`,
+            options,
+        );
+        for (let level = 0; level < depth; level++) {
+            const [[token]] = selectors;
+            if (token.type !== SelectorType.Pseudo) break;
+            selectors = token.data as Selector[][];
+        }
+        expect(selectors).toStrictEqual(parse("a"));
     });
 
     it("preserves escaped names and balanced quoted values", () => {
@@ -229,6 +281,7 @@ describe("Forgiving selector lists", () => {
         ":has(??, a)",
         ":not(??, a)",
         ":is(a, ??",
+        ":is(a, ??, [b)",
     ])("still rejects %s", (input) => {
         expect(() => parse(input, options)).toThrow();
     });
