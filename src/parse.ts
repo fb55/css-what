@@ -293,22 +293,18 @@ function parseSelector(
      * @param selector The selector being parsed, for the error message.
      */
     function assertNoTypeSelector(tokens: Selector[], selector: string) {
-        for (let index = tokens.length - 1; index >= 0; index--) {
-            const token = tokens[index];
+        const previous = tokens.at(-1);
 
-            if (isTraversal(token)) {
-                return;
-            }
-
-            if (
-                token.type === SelectorType.Tag ||
-                token.type === SelectorType.Universal
-            ) {
-                throw new Error(
-                    `Did not expect a second type selector in ${selector}`,
-                );
-            }
+        if (previous === undefined || isTraversal(previous)) {
+            return;
         }
+
+        throw new Error(
+            previous.type === SelectorType.Tag ||
+                previous.type === SelectorType.Universal
+                ? `Did not expect a second type selector in ${selector}`
+                : `Did not expect a type selector after another selector in ${selector}`,
+        );
     }
 
     function addSpecialAttribute(name: string, action: AttributeAction) {
@@ -657,6 +653,7 @@ function parseSelector(
                         prefix !== undefined &&
                         (prefix.type === SelectorType.Tag ||
                             prefix.type === SelectorType.Universal) &&
+                        prefix.namespace === null &&
                         selector.charCodeAt(selectorIndex) === CharCode.Pipe &&
                         selector.charCodeAt(selectorIndex + 1) !== CharCode.Pipe
                     ) {

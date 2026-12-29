@@ -135,6 +135,22 @@ describe("Parse", () => {
         expect(parse("svg/**/|a")).toStrictEqual(parse("svg|a"));
         expect(parse("*/**/|a")).toStrictEqual(parse("*|a"));
         expect(parse("svg/**/|*")).toStrictEqual(parse("svg|*"));
+
+        // A qualified type selector is complete, so a second `|` is a new type.
+        expect(() => parse("svg|a/**/|b")).toThrow(
+            "Did not expect a second type selector",
+        );
+        expect(() => parse("a|b/**/|c")).toThrow(
+            "Did not expect a second type selector",
+        );
+        expect(() => parse("svg|*/**/|b")).toThrow(
+            "Did not expect a second type selector",
+        );
+
+        // A type selector has to come first in its compound.
+        expect(() => parse(".x/**/a")).toThrow(
+            "Did not expect a type selector after another selector",
+        );
     });
 
     it("should support legacy pseudo-elements with single colon", () => {
