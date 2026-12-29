@@ -2,6 +2,8 @@ import {
     AttributeAction,
     type AttributeSelector,
     type DataType,
+    type PseudoElement,
+    type PseudoSelector,
     type Selector,
     SelectorType,
     type Traversal,
@@ -108,6 +110,15 @@ export function isTraversal(selector: Selector): selector is Traversal {
         }
     }
 }
+
+/**
+ * The arguments of parsed pseudo selectors, as written. `data` has no escapes,
+ * so `stringify` cannot tell `en\(\)` from `en()` without them.
+ */
+export const argumentSources: WeakMap<
+    Selector,
+    { data: DataType; source: string }
+> = new WeakMap();
 
 /** Pseudo-classes whose argument loses matching quotes at both ends. */
 export const stripQuotesFromPseudos: Set<string> = new Set([
@@ -535,15 +546,23 @@ function parseSelector(
             }
             case CharCode.Colon: {
                 if (selector.charCodeAt(selectorIndex + 1) === CharCode.Colon) {
-                    tokens.push({
+                    const pseudoElement: PseudoElement = {
                         type: SelectorType.PseudoElement,
                         name: getName(2).toLowerCase(),
-                        data:
-                            selector.charCodeAt(selectorIndex) ===
-                            CharCode.LeftParenthesis
-                                ? unescapeCSS(readValueWithParenthesis())
-                                : null,
-                    });
+                        data: null,
+                    };
+
+                    if (
+                        selector.charCodeAt(selectorIndex) ===
+                        CharCode.LeftParenthesis
+                    ) {
+                        const source = readValueWithParenthesis();
+                        const data = unescapeCSS(source);
+                        pseudoElement.data = data;
+                        argumentSources.set(pseudoElement, { data, source });
+                    }
+
+                    tokens.push(pseudoElement);
                     // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
@@ -561,6 +580,7 @@ function parseSelector(
                 }
 
                 let data: DataType = null;
+                let source: string | undefined;
 
                 if (
                     selector.charCodeAt(selectorIndex) ===
@@ -582,19 +602,28 @@ function parseSelector(
                             );
                         }
                     } else {
-                        data = readValueWithParenthesis();
-                        const quot = data.charCodeAt(0);
+                        source = readValueWithParenthesis();
+                        const quot = source.charCodeAt(0);
 
                         data =
                             stripQuotesFromPseudos.has(name) &&
-                            quot === data.charCodeAt(data.length - 1) &&
+                            quot === source.charCodeAt(source.length - 1) &&
                             isQuote(quot)
-                                ? unescapeCSSString(data.slice(1, -1))
-                                : unescapeCSS(data);
+                                ? unescapeCSSString(source.slice(1, -1))
+                                : unescapeCSS(source);
                     }
                 }
 
-                tokens.push({ type: SelectorType.Pseudo, name, data });
+                const pseudo: PseudoSelector = {
+                    type: SelectorType.Pseudo,
+                    name,
+                    data,
+                };
+                tokens.push(pseudo);
+
+                if (source !== undefined) {
+                    argumentSources.set(pseudo, { data, source });
+                }
 
                 if (Array.isArray(data)) {
                     stack.push({ subselects, tokens, name });

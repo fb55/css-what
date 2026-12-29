@@ -5,6 +5,7 @@ import { parse, stringify } from "./index.js";
 import {
     type AttributeAction,
     type AttributeSelector,
+    type PseudoSelector,
     type Selector,
     SelectorType,
 } from "./types.js";
@@ -114,7 +115,12 @@ describe("Stringify pseudo-class arguments", () => {
         ':nth-child(1 of [title="b"])',
         ':lang("en", fr)',
         "::slotted(span:not(.a))",
-    ])("preserves paired parentheses and quotes in %s", (selector) =>
+        String.raw`:lang(en\(\))`,
+        String.raw`:lang(en\"us\")`,
+        String.raw`::part(foo\(bar\))`,
+        String.raw`:nth-child(2 of .a\(b\))`,
+        String.raw`:nth-child(2 of .a\:b)`,
+    ])("preserves escaped and plain characters in %s", (selector) =>
         expect(stringify(parse(selector))).toBe(selector),
     );
 
@@ -125,8 +131,21 @@ describe("Stringify pseudo-class arguments", () => {
         String.raw`:foo(\"\(\"\))`,
         String.raw`:foo(it's \(a\))`,
         String.raw`:contains(a \(b\))`,
-    ])("escapes other parentheses and quotes in %s", (selector) =>
-        expect(stringify(parse(selector))).toBe(selector),
+    ])("escapes parentheses and quotes in the data of %s", (selector) => {
+        // A copy has no source.
+        const copy = structuredClone(parse(selector));
+        expect(stringify(copy)).toBe(selector);
+    });
+
+    it.each([":lang(en)", "::part(en)"])(
+        "uses changed data instead of the source in %s",
+        (selector) => {
+            const ast = parse(selector);
+            (ast[0][0] as PseudoSelector).data = "a(b";
+            expect(stringify(ast)).toBe(
+                selector.replace("en", String.raw`a\(b`),
+            );
+        },
     );
 });
 

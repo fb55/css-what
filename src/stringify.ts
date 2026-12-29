@@ -1,5 +1,15 @@
-import { attributeActionPrefixes, stripQuotesFromPseudos } from "./parse.js";
-import { AttributeAction, type Selector, SelectorType } from "./types.js";
+import {
+    argumentSources,
+    attributeActionPrefixes,
+    stripQuotesFromPseudos,
+} from "./parse.js";
+import {
+    AttributeAction,
+    type PseudoElement,
+    type PseudoSelector,
+    type Selector,
+    SelectorType,
+} from "./types.js";
 
 const attribValueChars = ["\\", '"'];
 const pseudoValueChars = [...attribValueChars, "(", ")"];
@@ -10,7 +20,6 @@ const charsToEscapeInAttributeValue = new Set(
 const charsToEscapeInPseudoValue = new Set(
     pseudoValueChars.map((c) => c.charCodeAt(0)),
 );
-const charsToEscapeInPairedValue = new Set(["\\".charCodeAt(0)]);
 const charsToEscapeInName = new Set(
     [
         ...pseudoValueChars,
@@ -147,11 +156,18 @@ function stringifyToken(
             return `::${escapeName(token.name, charsToEscapeInName)}${
                 token.data === null
                     ? ""
-                    : `(${escapeName(token.data, getArgumentCharsToEscape(token.data))})`
+                    : `(${getArgumentSource(token) ?? escapeName(token.data, charsToEscapeInPseudoValue)})`
             }`;
         }
 
         case SelectorType.Pseudo: {
+            if (!stripQuotesFromPseudos.has(token.name)) {
+                const source = getArgumentSource(token);
+                if (source !== undefined) {
+                    return `:${escapeName(token.name, charsToEscapeInName)}(${source})`;
+                }
+            }
+
             /*
              * The parser drops matching quotes around a `:contains()`
              * argument. `"` is always escaped; escape a leading `'` too.
@@ -168,9 +184,7 @@ function stringifyToken(
                                 : ""
                         }${escapeName(
                             token.data,
-                            stripQuotesFromPseudos.has(token.name)
-                                ? charsToEscapeInPseudoValue
-                                : getArgumentCharsToEscape(token.data),
+                            charsToEscapeInPseudoValue,
                             !(
                                 pseudosWithNumericArguments.has(token.name) ||
                                 stripQuotesFromPseudos.has(token.name)
@@ -219,29 +233,14 @@ function stringifyToken(
 }
 
 /**
- * Paired parentheses and quotes are part of the argument's syntax, eg. in
- * `:nth-child(2 of :not(.a))`. Escaping them would change its meaning.
- * @param data Argument to check.
+ * The argument of a parsed token as it was written, unless it was changed.
+ * @param token Token to look up.
  */
-function getArgumentCharsToEscape(data: string): Set<number> {
-    let depth = 0;
-    let quote = "";
-
-    for (const char of data) {
-        if (char === "(" || char === ")") {
-            depth += char === "(" ? 1 : -1;
-            // The parser also counts parentheses inside of quotes.
-            if (depth < 0 || quote !== "") return charsToEscapeInPseudoValue;
-        } else if (char === quote) {
-            quote = "";
-        } else if (quote === "" && (char === '"' || char === "'")) {
-            quote = char;
-        }
-    }
-
-    return depth === 0 && quote === ""
-        ? charsToEscapeInPairedValue
-        : charsToEscapeInPseudoValue;
+function getArgumentSource(
+    token: PseudoElement | PseudoSelector,
+): string | undefined {
+    const argument = argumentSources.get(token);
+    return argument?.data === token.data ? argument.source : undefined;
 }
 
 function getNamespacedName(token: {
