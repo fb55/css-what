@@ -427,13 +427,13 @@ export const tests: [
         "Long numeric escape (non-BMP)",
     ],
     [
-        "fOo[baR]",
+        "sVg|fOo[baR]",
         [
             [
                 {
                     name: "fOo",
                     type: SelectorType.Tag,
-                    namespace: null,
+                    namespace: "sVg",
                 },
                 {
                     action: AttributeAction.Exists,
@@ -445,7 +445,7 @@ export const tests: [
                 },
             ],
         ],
-        "Mixed case tag and attribute name",
+        "Mixed case namespace, tag and attribute name",
     ],
 
     // Namespaces
