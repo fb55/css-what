@@ -259,7 +259,7 @@ export default defineConfig({
             // TypeScript has the types, and JSDoc copies of them would go stale (4 and 4).
             "jsdoc/require-param-type",
             "jsdoc/require-returns-type",
-            // Would change the published signatures, and tokens are mutable objects (7 in the source, 5 in tests).
+            // Would change the published signatures, and tokens are mutable objects (6 in the source, 5 in tests).
             "typescript/prefer-readonly-parameter-types",
         ),
         ...off(
@@ -296,7 +296,7 @@ export default defineConfig({
         {
             files: ["src/parse.ts", "src/stringify.ts"],
             rules: off(
-                // Each module declares its exports among its helpers, in reading order (5).
+                // Each module declares its exports among its helpers, in reading order (4).
                 "import/exports-last",
                 // The last item is read after a check that the array is not empty; `at(-1)` would add `undefined` to its type (4).
                 "unicorn/prefer-at",
