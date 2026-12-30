@@ -220,3 +220,11 @@ describe("Hex escapes followed by other whitespace", () => {
         expect(() => parse(".\\4A\v")).toThrow("Unmatched selector");
     });
 });
+
+describe("A lone quote as a pseudo argument", () => {
+    it.each(["'", '"'])("should keep %s", (quote) => {
+        expect(parse(`:contains(${quote})`)).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name: "contains", data: quote }],
+        ]);
+    });
+});

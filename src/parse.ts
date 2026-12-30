@@ -587,6 +587,7 @@ function parseSelector(
 
                         data =
                             stripQuotesFromPseudos.has(name) &&
+                            data.length > 1 &&
                             quot === data.charCodeAt(data.length - 1) &&
                             isQuote(quot)
                                 ? unescapeCSSString(data.slice(1, -1))
