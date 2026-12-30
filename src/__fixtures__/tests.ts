@@ -495,11 +495,11 @@ export const tests: [
         "case-sensitive attribute selector",
     ],
     [
-        "foo||bar",
+        "fOo||bar",
         [
             [
                 {
-                    name: "foo",
+                    name: "fOo",
                     namespace: null,
                     type: SelectorType.Tag,
                 },
