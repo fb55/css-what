@@ -109,6 +109,12 @@ describe("Parse", () => {
         ]);
     });
 
+    it("should report an open pseudo before trailing input", () => {
+        expect(() => parse(":not(a!)")).toThrow(
+            "Missing closing parenthesis in :not (:not(a!))",
+        );
+    });
+
     it("should ignore comments", () => {
         expect(parse("/* comment1 */ /**/ foo /*comment2*/")).toStrictEqual([
             [{ name: "foo", namespace: null, type: "tag" }],
