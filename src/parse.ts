@@ -55,7 +55,7 @@ export const attributeActionPrefixes: Map<AttributeAction, string> = new Map([
     [AttributeAction.Hyphen, "|"],
 ]);
 
-const actionTypes = new Map<number, AttributeAction>();
+const actionTypes: Map<number, AttributeAction> = new Map();
 for (const [action, prefix] of attributeActionPrefixes) {
     if (prefix) actionTypes.set(prefix.charCodeAt(0), action);
 }
@@ -88,6 +88,7 @@ const pseudosToPseudoElements = new Set([
  * This is useful eg. in swapping the order of elements that
  * are not traversals.
  * @param selector Selector to check.
+ * @returns Whether `selector` is a traversal.
  */
 export function isTraversal(selector: Selector): selector is Traversal {
     switch (selector.type) {
@@ -124,7 +125,7 @@ function funescape(_: string, escaped: string, escapedWhitespace?: string) {
     const codePoint = Number.parseInt(escaped, 16);
 
     // NaN means non-codepoint (e.g., \X where X is not hex)
-    if (Number.isNaN(codePoint) || escapedWhitespace) {
+    if (Number.isNaN(codePoint) || escapedWhitespace !== undefined) {
         return escaped;
     }
 
@@ -210,7 +211,7 @@ function parseSelector(
     let tokens: Selector[] = [];
 
     function getName(offset: number): string {
-        const match = selector.slice(selectorIndex + offset).match(reName);
+        const match = reName.exec(selector.slice(selectorIndex + offset));
 
         if (!match) {
             throw new Error(
@@ -421,7 +422,7 @@ function parseSelector(
                     selector.charCodeAt(selectorIndex),
                 );
 
-                if (possibleAction) {
+                if (possibleAction !== undefined) {
                     action = possibleAction;
 
                     if (
