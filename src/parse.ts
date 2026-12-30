@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- The selector parser and its local helpers share one input position. */
 import {
     AttributeAction,
     type AttributeSelector,
@@ -10,8 +11,9 @@ import {
 
 // A hex escape consumes one CSS whitespace after it; a CRLF counts as one.
 const reName =
+    // oxlint-disable-next-line require-unicode-regexp -- `[\u0080-\uFFFF]` with `u` stops matching non-BMP characters, and escapes read one UTF-16 code unit.
     /^[^#\\{}@(]?(?:\\(?:[\da-fA-F]{1,6}(?:\r\n|[ \t\n\f\r])?|.|$)|[\w\u0080-\uFFFF-])+/;
-// oxlint-disable-next-line prefer-named-capture-group -- `funescape` reads the groups by position, and named groups would add an object to every call.
+// oxlint-disable-next-line prefer-named-capture-group, require-unicode-regexp -- `funescape` reads the groups by position, named groups would add an object to every call, and escapes read one UTF-16 code unit.
 const reEscape = /\\([\da-f]{1,6}(?:\r\n|[ \t\n\f\r])?|(\s)|.|$)/gi;
 
 enum CharCode {
@@ -188,7 +190,6 @@ function isWhitespace(c: number): boolean {
     );
 }
 
-/* oxlint-disable complexity, max-depth, max-lines, max-lines-per-function, max-statements -- One loop reads the whole selector, and its helpers share the position and the tokens. */
 /**
  * Parses `selector`.
  * @param selector Selector to parse.
@@ -196,6 +197,7 @@ function isWhitespace(c: number): boolean {
  * The first dimension represents selectors separated by commas (eg. `sub1, sub2`),
  * the second contains the relevant tokens for that selector.
  */
+// oxlint-disable-next-line complexity, max-lines-per-function, max-statements -- The token cases share the input position and the pending selectors.
 export function parse(selector: string): Selector[][] {
     let selectorIndex = 0;
     let subselects: Selector[][] = [];
@@ -236,6 +238,7 @@ export function parse(selector: string): Selector[][] {
         }
     }
 
+    // oxlint-disable-next-line max-statements -- The scan handles escapes and balances nested parentheses.
     function readValueWithParenthesis(): string {
         selectorIndex += 1;
         const start = selectorIndex;

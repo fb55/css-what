@@ -117,11 +117,15 @@ export default defineConfig({
         ],
         "vitest/consistent-test-it": ["error", { fn: "it" }],
         "vitest/prefer-lowercase-title": ["error", { ignore: ["describe"] }],
-        // The Web Platform Tests assert through their own helper.
+        // The Web Platform Tests assert through their own helpers.
         "vitest/expect-expect": [
             "error",
             {
-                assertFunctionNames: ["expect", "test_valid_selector"],
+                assertFunctionNames: [
+                    "expect",
+                    "test_valid_selector",
+                    "test_invalid_selector",
+                ],
             },
         ],
 
@@ -242,8 +246,6 @@ export default defineConfig({
         // Contradicts typescript/promise-function-async, which asks for `async` on a function that returns a promise.
         "require-await": "off",
         "typescript/require-await": "error",
-        // With `u` or `v`, some expressions would match other text: the parser reads one UTF-16 code unit at a time (3).
-        ...off("require-unicode-regexp"),
         ...off(
             // Oxfmt sorts imports (5).
             "sort-imports",
@@ -300,18 +302,21 @@ export default defineConfig({
                 "unicorn/prefer-at",
                 // They step through text one UTF-16 code unit at a time; `codePointAt` would add `undefined` to its type (36).
                 "unicorn/prefer-code-point",
-                // Character codes and offsets are numeric literals (51).
+                // Character codes and offsets are numeric literals (127).
                 "no-magic-numbers",
             ),
         },
         {
             files: ["src/parse.ts"],
-            rules: off(
-                // The parser compares character codes with the members of `CharCode` (47).
-                "typescript/no-unsafe-enum-comparison",
-                // Tokens list their `type` first, and `JSON.stringify` shows the key order that the parser gives them (8).
-                "sort-keys",
-            ),
+            rules: {
+                "max-depth": ["error", { max: 5 }],
+                ...off(
+                    // The parser compares character codes with the members of `CharCode` (47).
+                    "typescript/no-unsafe-enum-comparison",
+                    // Tokens list their `type` first, and `JSON.stringify` shows the key order that the parser gives them (8).
+                    "sort-keys",
+                ),
+            },
         },
         {
             files: ["src/stringify.ts"],

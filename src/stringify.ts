@@ -242,7 +242,7 @@ function getNamespace(namespace: string | null): string {
 }
 
 // These identifiers are safe in all three escaping contexts.
-const simpleName = /^[a-zA-Z_][\w-]*$/;
+const simpleName = /^[a-zA-Z_][\w-]*$/u;
 
 // oxlint-disable-next-line max-statements -- One loop reads the name, with its state in locals.
 function escapeName(
