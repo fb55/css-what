@@ -636,7 +636,7 @@ function parseSelector(
 
                 let namespace = null;
                 let name: string;
-                // only a literal `*` is universal, `\*` is a tag name
+                // Only a literal `*` is universal, `\*` is a tag name
                 let isUniversal = false;
 
                 if (firstChar === CharCode.Asterisk) {
