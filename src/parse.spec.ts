@@ -11,6 +11,8 @@ import {
 
 const invalid = [
     ["<>", "Did not expect successive traversals."],
+    [",a", "Empty sub-selector"],
+    ["a,", "Empty sub-selector"],
     ["{x", "Empty sub-selector"],
     ["@media", "Empty sub-selector"],
     ["##foo", "Expected name, found ##foo"],
@@ -24,6 +26,10 @@ const invalid = [
         ".a/**/|b",
         "Did not expect a type selector after another simple selector.",
     ],
+    [".a*", "Did not expect a type selector after another simple selector."],
+    [":a*", "Did not expect a type selector after another simple selector."],
+    ["**", "Did not expect a type selector after another simple selector."],
+    ["a/**/b", "Did not expect a type selector after another simple selector."],
     ["[foo", "Attribute selector didn't terminate"],
     ["[name=foo b]", "Attribute selector didn't terminate"],
     ["[name!foo]", "Expected `=`"],
@@ -63,6 +69,7 @@ describe("Parse", () => {
 
     it.each([
         ["a /* c */ b", "a b"],
+        ["a > /* c */ b/* c */ c", "a > b c"],
         [" ", ""],
         ["\f\ra", "a"],
         ["a\n", "a"],
@@ -70,14 +77,30 @@ describe("Parse", () => {
         ["a\r", "a"],
         ["a +b", "a + b"],
         ["a:HOVER", "a:hover"],
+        ["a:before", "a::before"],
+        ["#.a", String.raw`#\.a`],
+        // Characters below U+00B0, such as a no-break space, are part of a name.
+        [".a\u{80}\u{A0}b", String.raw`.a\80 \a0 b`],
     ])("should parse %j like %j", (selector, same) => {
         expect(parse(selector)).toStrictEqual(parse(same));
     });
 
-    it("should support legacy pseudo-elements with single colon", () => {
-        expect(parse(":before")).toStrictEqual([
-            [{ name: "before", data: null, type: "pseudo-element" }],
+    it.each([
+        [":before", "before", null],
+        ["::foo()", "foo", ""],
+    ])("should parse the pseudo-element %s", (selector, name, data) => {
+        expect(parse(selector)).toStrictEqual([
+            [{ name, data, type: "pseudo-element" }],
         ]);
+    });
+
+    it("should name types and actions with these strings", () => {
+        expect(Object.values(SelectorType).join(" ")).toBe(
+            "attribute pseudo pseudo-element tag universal adjacent child descendant parent sibling column-combinator",
+        );
+        expect(Object.values(AttributeAction).join(" ")).toBe(
+            "any element end equals exists hyphen not start",
+        );
     });
 
     it("should parse deeply nested pseudo-selectors", () => {

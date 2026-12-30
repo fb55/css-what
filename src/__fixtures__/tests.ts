@@ -10,6 +10,8 @@ export const tests: [
     expected: Selector[][],
     message: string,
 ][] = [
+    ["", [], "Empty selector"],
+
     // Traversal
     [
         "div\t \n \tdiv",
