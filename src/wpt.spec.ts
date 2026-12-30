@@ -6,27 +6,25 @@
  */
 
 import { describe, expect, it } from "vitest";
+
 import { parse, stringify } from "./index.js";
 
 function test_valid_selector(
     selector: string,
     serialized: string | string[] = selector,
-) {
-    const result = stringify(parse(selector));
-    if (Array.isArray(serialized)) {
-        // Should be a part of the array
-        expect(serialized).toContain(result);
-    } else {
-        expect(result).toStrictEqual(serialized);
-    }
+): void {
+    // The result is one of the serializations the test allows.
+    expect(Array.isArray(serialized) ? serialized : [serialized]).toContain(
+        stringify(parse(selector)),
+    );
 }
 
-function test_invalid_selector(selector: string) {
+function test_invalid_selector(selector: string): void {
     expect(() => parse(selector)).toThrow(Error);
 }
 
-describe("Web Platform Tests", () => {
-    it("Attribute selectors", () => {
+describe("web platform tests", () => {
+    it("attribute selectors", () => {
         // Attribute presence and value selectors
         test_valid_selector("[att]");
         test_valid_selector("[att=val]", '[att="val"]');
@@ -50,19 +48,19 @@ describe("Web Platform Tests", () => {
         test_valid_selector("[|att]", "[att]");
     });
 
-    it("Child combinators", () => {
+    it("child combinators", () => {
         test_valid_selector("body > p");
         test_valid_selector("div ol>li p", "div ol > li p");
     });
 
-    it("Class selectors", () => {
+    it("class selectors", () => {
         test_valid_selector("*.pastoral", ["*.pastoral", ".pastoral"]);
         test_valid_selector(".pastoral", ["*.pastoral", ".pastoral"]);
         test_valid_selector("h1.pastoral");
         test_valid_selector("p.pastoral.marine");
     });
 
-    it("Descendant combinator", () => {
+    it("descendant combinator", () => {
         test_valid_selector("h1 em");
         test_valid_selector("div * p");
         test_valid_selector("div p *[href]", ["div p *[href]", "div p [href]"]);
@@ -74,7 +72,7 @@ describe("Web Platform Tests", () => {
         test_valid_selector(":focus:not(:focus-visible)");
     });
 
-    it("The relational pseudo-class", () => {
+    it("the relational pseudo-class", () => {
         test_valid_selector(":has(a)");
         test_valid_selector(":has(#a)");
         test_valid_selector(":has(.a)");
@@ -103,13 +101,13 @@ describe("Web Platform Tests", () => {
         test_invalid_selector(".a:has()");
     });
 
-    it("ID selectors", () => {
+    it("id selectors", () => {
         test_valid_selector("h1#chapter1");
         test_valid_selector("#chapter1");
         test_valid_selector("*#z98y", ["*#z98y", "#z98y"]);
     });
 
-    it("The Matches-Any Pseudo-class: ':is()'", () => {
+    it("the matches-any pseudo-class: ':is()'", () => {
         test_valid_selector(
             ":is(ul,ol,.list) > [hidden]",
             ":is(ul, ol, .list) > [hidden]",
@@ -122,7 +120,7 @@ describe("Web Platform Tests", () => {
         test_valid_selector(".a.b ~ .c.d:is(span.e + .f, .g.h > .i.j .k)");
     });
 
-    it("The negation pseudo-class", () => {
+    it("the negation pseudo-class", () => {
         test_valid_selector("button:not([disabled])");
         test_valid_selector("*:not(foo)", ["*:not(foo)", ":not(foo)"]);
         test_valid_selector(":not(:link):not(:visited)");
@@ -153,13 +151,13 @@ describe("Web Platform Tests", () => {
         test_invalid_selector(":not(:not())");
     });
 
-    it("Sibling combinators", () => {
+    it("sibling combinators", () => {
         test_valid_selector("math + p");
         test_valid_selector("h1.opener + h2");
         test_valid_selector("h1 ~ pre");
     });
 
-    it("Universal selector", () => {
+    it("universal selector", () => {
         test_valid_selector("*");
         test_valid_selector("div :first-child", [
             "div *:first-child",
@@ -171,7 +169,7 @@ describe("Web Platform Tests", () => {
         ]);
     });
 
-    it("The Specificity-adjustment Pseudo-class: ':where()'", () => {
+    it("the specificity-adjustment pseudo-class: ':where()'", () => {
         test_valid_selector(
             ":where(ul,ol,.list) > [hidden]",
             ":where(ul, ol, .list) > [hidden]",

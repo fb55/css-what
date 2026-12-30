@@ -64,11 +64,12 @@ const pseudosWithNumericArguments = new Set([
 /**
  * Turns `selector` back into a string.
  * @param selector Selector to stringify.
+ * @returns The selector as CSS.
  */
 export function stringify(selector: Selector[][]): string {
     let result = "";
     // Nested selectors (eg. in `:is(…)`) are added to this stack.
-    const stack = [{ selector, group: 0, index: 0 }];
+    const stack = [{ group: 0, index: 0, selector }];
 
     while (stack.length > 0) {
         const frame = stack[stack.length - 1];
@@ -94,7 +95,7 @@ export function stringify(selector: Selector[][]): string {
                 token.type === SelectorType.Pseudo &&
                 Array.isArray(token.data)
             ) {
-                stack.push({ selector: token.data, group: 0, index: 0 });
+                stack.push({ group: 0, index: 0, selector: token.data });
             }
 
             frame.index++;
@@ -104,6 +105,7 @@ export function stringify(selector: Selector[][]): string {
     return result;
 }
 
+// oxlint-disable-next-line complexity, max-statements, max-lines-per-function -- One case per token type.
 function stringifyToken(
     token: Selector,
     index: number,
@@ -209,6 +211,7 @@ function stringifyToken(
                 charsToEscapeInAttributeValue,
                 false,
             )}"${
+                // oxlint-disable-next-line typescript/strict-boolean-expressions -- `true` and `"quirks"` both mean ` i`.
                 token.ignoreCase === null ? "" : token.ignoreCase ? " i" : " s"
             }]`;
         }
