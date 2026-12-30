@@ -105,6 +105,7 @@ export function stringify(selector: Selector[][]): string {
     return result;
 }
 
+// oxlint-disable-next-line complexity, max-statements, max-lines-per-function -- One case per token type.
 function stringifyToken(
     token: Selector,
     index: number,
@@ -210,6 +211,7 @@ function stringifyToken(
                 charsToEscapeInAttributeValue,
                 false,
             )}"${
+                // oxlint-disable-next-line typescript/strict-boolean-expressions -- `true` and `"quirks"` both mean ` i`.
                 token.ignoreCase === null ? "" : token.ignoreCase ? " i" : " s"
             }]`;
         }
