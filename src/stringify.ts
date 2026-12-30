@@ -235,11 +235,17 @@ function getNamespace(namespace: string | null): string {
           }|`;
 }
 
+// These identifiers are safe in all three escaping contexts.
+const simpleName = /^[a-zA-Z_][\w-]*$/;
+
 function escapeName(
     name: string,
     charsToEscape: Set<number>,
     shouldEscapeLeadingDigits = true,
 ): string {
+    // For short names, the loop below costs less than a regular expression.
+    if (name.length > 4 && simpleName.test(name)) return name;
+
     let lastIndex = 0;
     let escapedName = "";
 
