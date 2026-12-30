@@ -636,10 +636,13 @@ function parseSelector(
 
                 let namespace = null;
                 let name: string;
+                // only a literal `*` is universal, `\*` is a tag name
+                let isUniversal = false;
 
                 if (firstChar === CharCode.Asterisk) {
                     selectorIndex += 1;
                     name = "*";
+                    isUniversal = true;
                 } else if (firstChar === CharCode.Pipe) {
                     name = "";
 
@@ -678,14 +681,16 @@ function parseSelector(
                         CharCode.Asterisk
                     ) {
                         name = "*";
+                        isUniversal = true;
                         selectorIndex += 2;
                     } else {
                         name = getName(1);
+                        isUniversal = false;
                     }
                 }
 
                 tokens.push(
-                    name === "*"
+                    isUniversal
                         ? { type: SelectorType.Universal, namespace }
                         : { type: SelectorType.Tag, name, namespace },
                 );

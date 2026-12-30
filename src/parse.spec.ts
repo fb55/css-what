@@ -220,3 +220,14 @@ describe("Hex escapes followed by other whitespace", () => {
         expect(() => parse(".\\4A\v")).toThrow("Unmatched selector");
     });
 });
+
+describe("Escaped asterisks", () => {
+    it.each([
+        [String.raw`\*`, null],
+        [String.raw`ns|\*`, "ns"],
+    ])("should parse %s as a type selector", (selector, namespace) => {
+        expect(parse(selector)).toStrictEqual([
+            [{ type: SelectorType.Tag, name: "*", namespace }],
+        ]);
+    });
+});
