@@ -54,6 +54,8 @@ describe("Stringify", () => {
 
 describe("Stringify CSS spec compliance", () => {
     const escapeCases: [string, string, string][] = [
+        ["card.title", String.raw`card\.title`, "dot inside name"],
+        ["1card", String.raw`\31 card`, "digit before letters"],
         ["1foo", String.raw`\31 foo`, "leading digit"],
         ["-1foo", String.raw`-\31 foo`, "leading hyphen+digit"],
         ["-", String.raw`\2d `, "lone hyphen"],

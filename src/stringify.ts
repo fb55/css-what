@@ -42,7 +42,7 @@ const charsToEscapeInName = new Set(
         "}",
     ].map((c) => c.charCodeAt(0)),
 );
-// A raw U+0080 to U+00AF after the first character can end a name early.
+// Kept escaped: css-what 8.1.0 and earlier end a name at a raw U+0080 to U+00AF.
 for (let code = 0x80; code < 0xb0; code++) {
     charsToEscapeInName.add(code);
 }
@@ -235,11 +235,17 @@ function getNamespace(namespace: string | null): string {
           }|`;
 }
 
+// These identifiers are safe in all three escaping contexts.
+const simpleName = /^[a-zA-Z_][\w-]*$/;
+
 function escapeName(
     name: string,
     charsToEscape: Set<number>,
     shouldEscapeLeadingDigits = true,
 ): string {
+    // For short names, the loop below costs less than a regular expression.
+    if (name.length > 4 && simpleName.test(name)) return name;
+
     let lastIndex = 0;
     let escapedName = "";
 
