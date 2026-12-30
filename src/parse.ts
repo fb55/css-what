@@ -191,22 +191,8 @@ function isWhitespace(c: number): boolean {
  * the second contains the relevant tokens for that selector.
  */
 export function parse(selector: string): Selector[][] {
-    const subselects: Selector[][] = [];
-
-    const endIndex = parseSelector(subselects, selector, 0);
-
-    if (endIndex < selector.length) {
-        throw new Error(`Unmatched selector: ${selector.slice(endIndex)}`);
-    }
-
-    return subselects;
-}
-
-function parseSelector(
-    subselects: Selector[][],
-    selector: string,
-    selectorIndex: number,
-): number {
+    let selectorIndex = 0;
+    let subselects: Selector[][] = [];
     let tokens: Selector[] = [];
 
     function getName(offset: number): string {
@@ -294,13 +280,7 @@ function parseSelector(
         });
     }
 
-    /**
-     * We have finished parsing the current part of the selector.
-     *
-     * Remove descendant tokens at the end if they exist,
-     * and return the last index, so that parsing can be
-     * picked up from here.
-     */
+    /** Finish the current selector without trailing whitespace. */
     function finalizeSubselector() {
         if (tokens.at(-1)?.type === SelectorType.Descendant) {
             tokens.pop();
@@ -316,7 +296,7 @@ function parseSelector(
     stripWhitespace(0);
 
     if (selector.length === selectorIndex) {
-        return selectorIndex;
+        return subselects;
     }
 
     // Enclosing selectors of the nested pseudos (eg. `:is(…)`) being parsed.
@@ -682,5 +662,9 @@ function parseSelector(
         );
     }
 
-    return selectorIndex;
+    if (selectorIndex < selector.length) {
+        throw new Error(`Unmatched selector: ${selector.slice(selectorIndex)}`);
+    }
+
+    return subselects;
 }
