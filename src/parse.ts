@@ -11,7 +11,7 @@ import {
 // A hex escape consumes one CSS whitespace after it; a CRLF counts as one.
 const reName =
     // eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
-    /^[^#\\{}@(]?(?:\\(?:[\da-fA-F]{1,6}(?:\r\n|[ \t\n\f\r])?|.|$)|[\w\u00B0-\uFFFF-])+/;
+    /^[^#\\{}@(]?(?:\\(?:[\da-fA-F]{1,6}(?:\r\n|[ \t\n\f\r])?|.|$)|[\w\u0080-\uFFFF-])+/;
 const reEscape = /\\([\da-f]{1,6}(?:\r\n|[ \t\n\f\r])?|(\s)|.|$)/gi;
 
 const enum CharCode {
