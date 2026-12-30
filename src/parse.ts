@@ -209,6 +209,16 @@ export function parse(selector: string): Selector[][] {
         return unescapeCSS(name);
     }
 
+    function skipComment() {
+        const endIndex = selector.indexOf("*/", selectorIndex + 2);
+
+        if (endIndex === -1) {
+            throw new Error("Comment was not terminated");
+        }
+
+        selectorIndex = endIndex + 2;
+    }
+
     function stripWhitespace(offset: number) {
         selectorIndex += offset;
 
@@ -578,13 +588,7 @@ export function parse(selector: string): Selector[][] {
             }
             default: {
                 if (selector.startsWith("/*", selectorIndex)) {
-                    const endIndex = selector.indexOf("*/", selectorIndex + 2);
-
-                    if (endIndex === -1) {
-                        throw new Error("Comment was not terminated");
-                    }
-
-                    selectorIndex = endIndex + 2;
+                    skipComment();
 
                     // Remove whitespace at the start or after a traversal
                     if (
@@ -629,6 +633,10 @@ export function parse(selector: string): Selector[][] {
                     break loop;
                 }
 
+                while (selector.startsWith("/*", selectorIndex)) {
+                    skipComment();
+                }
+
                 if (
                     selector.charCodeAt(selectorIndex) === CharCode.Pipe &&
                     selector.charCodeAt(selectorIndex + 1) !== CharCode.Pipe
@@ -643,6 +651,14 @@ export function parse(selector: string): Selector[][] {
                     } else {
                         name = getName(1);
                     }
+                }
+
+                const last = tokens.at(-1);
+
+                if (last && !isTraversal(last)) {
+                    throw new Error(
+                        "Did not expect a type selector after another simple selector.",
+                    );
                 }
 
                 tokens.push(

@@ -45,6 +45,11 @@ describe("Parse", () => {
         });
     });
 
+    it("should accept comments between a prefix and its `|`", () => {
+        expect(parse("*/**/|a")).toStrictEqual(parse("*|a"));
+        expect(parse("svg/**//**/|a")).toStrictEqual(parse("svg|a"));
+    });
+
     it.each(broken)("should not parse — %s", (selector) => {
         expect(() => parse(selector)).toThrow(Error);
     });
@@ -69,6 +74,27 @@ describe("Parse", () => {
             [{ name: "div(x", namespace: null, type: "tag" }],
         ]);
     });
+
+    it.each([
+        "a/**/b",
+        ".a/**/|b",
+        "*a",
+        "a|b|c",
+        "#a]b",
+        ".a/**/b",
+        ".a*",
+        "[a]b",
+        ":hover/**/b",
+        "::before/**/b",
+        ":is(.a/**/b)",
+    ])(
+        "should reject a type selector after another simple selector — %s",
+        (selector) => {
+            expect(() => parse(selector)).toThrow(
+                "Did not expect a type selector after another simple selector.",
+            );
+        },
+    );
 
     it("should report an attribute selector that ends after its name", () => {
         expect(() => parse("[foo")).toThrow(
