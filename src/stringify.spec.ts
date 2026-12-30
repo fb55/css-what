@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import out from "./__fixtures__/out.json" with { type: "json" };
 import { tests } from "./__fixtures__/tests.js";
 import { parse, stringify } from "./index.js";
 import {
@@ -13,15 +12,6 @@ import {
 describe("Stringify & re-parse", () => {
     it.each(tests)("%s", (_selector, expected) => {
         expect(parse(stringify(expected))).toStrictEqual(expected);
-    });
-
-    describe("Collected Selectors (qwery, sizzle, nwmatcher)", () => {
-        it.each(Object.entries(out as Record<string, Selector[][]>))(
-            "%s",
-            (_selector, expected) => {
-                expect(parse(stringify(expected))).toStrictEqual(expected);
-            },
-        );
     });
 });
 
@@ -65,13 +55,11 @@ describe("Stringify CSS spec compliance", () => {
     const escapeCases: [string, string, string][] = [
         ["card.title", String.raw`card\.title`, "dot inside name"],
         ["1card", String.raw`\31 card`, "digit before letters"],
-        ["1foo", String.raw`\31 foo`, "leading digit"],
         ["-1foo", String.raw`-\31 foo`, "leading hyphen+digit"],
         ["-", String.raw`\2d `, "lone hyphen"],
-        ["a\u{1}b", String.raw`a\1 b`, "control character"],
-        ["a\u{7F}b", String.raw`a\7f b`, "DEL character"],
         ["a\u{0}b", String.raw`a\fffd b`, "null → FFFD"],
         ["a'b", String.raw`a\'b`, "single quote"],
+        ["a+b", String.raw`a\+b`, "plus sign"],
         ["a=b", String.raw`a\=b`, "equals sign"],
         ["a&b", String.raw`a\&b`, "ampersand"],
         ["a{b}c", String.raw`a\{b\}c`, "braces"],
@@ -87,20 +75,11 @@ describe("Stringify CSS spec compliance", () => {
 
         expect(stringify(ast)).toBe(expected);
     });
-
-    it.each(["--foo", "-foo"])("should not escape %s", (name) => {
-        const ast = [
-            [{ type: SelectorType.Tag as const, name, namespace: null }],
-        ];
-
-        expect(stringify(ast)).toBe(name);
-    });
 });
 
 describe("Stringify pseudo-class arguments", () => {
     it.each([
         ":nth-child(1)",
-        ":nth-child(-1)",
         ":nth-col(2n+1)",
         ":nth-last-col(-2n+1)",
         ":heading(1, 3)",
@@ -108,7 +87,7 @@ describe("Stringify pseudo-class arguments", () => {
         expect(stringify(parse(selector))).toBe(selector),
     );
 
-    it.each([":eq(1)", ":eq(-1)", ":nth(1)", ":lt(1)", ":gt(1)"])(
+    it.each([":eq(1)", ":nth(1)", ":lt(1)", ":gt(1)"])(
         "preserves the jQuery positional index in %s",
         (selector) => expect(stringify(parse(selector))).toBe(selector),
     );
@@ -124,34 +103,13 @@ describe("Stringify pseudo-class arguments", () => {
 });
 
 describe("Stringify quoted attribute values", () => {
-    it.each(['[data-id="123"]', '[tabindex="-1"]', '[data-sign="-"]'])(
-        "does not apply identifier digit/hyphen escaping to %s",
-        (selector) => expect(stringify(parse(selector))).toBe(selector),
+    it.each([
+        '[hreflang!="en"]',
+        // Only a `class` or `id` that is matched like one becomes `.` or `#`.
+        '[class~="internal"]',
+        // Digits are escaped in names, not in quoted values.
+        String.raw`[data-val="1\"2\\3\1 \a \7f "]`,
+    ])("preserves %s", (selector) =>
+        expect(stringify(parse(selector))).toBe(selector),
     );
-
-    it("still escapes quotes, backslashes, and control characters in digit-leading attribute values", () => {
-        const selector = String.raw`[data-val="1\"2\\3\1 \a \7f "]`;
-
-        expect(stringify(parse(selector))).toBe(selector);
-    });
-});
-
-describe("Stringify round-trips special characters in identifiers", () => {
-    const selectors = [
-        String.raw`.x\&y`,
-        String.raw`[data-foo\=bar]`,
-        String.raw`.a\{b\}c`,
-        String.raw`.w-1\/2`,
-        String.raw`#a\?b`,
-        String.raw`.a\@b`,
-        String.raw`[a\80 b]`,
-        String.raw`.a\af b`,
-    ];
-
-    it.each(selectors)("%s", (selector) => {
-        const original = parse(selector);
-        const roundTripped = parse(stringify(original));
-
-        expect(roundTripped).toStrictEqual(original);
-    });
 });

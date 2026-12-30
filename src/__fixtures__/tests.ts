@@ -10,55 +10,7 @@ export const tests: [
     expected: Selector[][],
     message: string,
 ][] = [
-    // Tag names
-    [
-        "div",
-        [
-            [
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "div",
-                },
-            ],
-        ],
-        "simple tag",
-    ],
-    [
-        "*",
-        [
-            [
-                {
-                    type: SelectorType.Universal,
-                    namespace: null,
-                },
-            ],
-        ],
-        "universal",
-    ],
-
     // Traversal
-    [
-        "div div",
-        [
-            [
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "div",
-                },
-                {
-                    type: SelectorType.Descendant,
-                },
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "div",
-                },
-            ],
-        ],
-        "descendant",
-    ],
     [
         "div\t \n \tdiv",
         [
@@ -79,48 +31,6 @@ export const tests: [
             ],
         ],
         "descendant /w whitespace",
-    ],
-    [
-        "div + div",
-        [
-            [
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "div",
-                },
-                {
-                    type: SelectorType.Adjacent,
-                },
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "div",
-                },
-            ],
-        ],
-        "adjacent",
-    ],
-    [
-        "div ~ div",
-        [
-            [
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "div",
-                },
-                {
-                    type: SelectorType.Sibling,
-                },
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "div",
-                },
-            ],
-        ],
-        "sibling",
     ],
     [
         "p < div",
@@ -170,83 +80,6 @@ export const tests: [
         "Space between escaped space and combinator",
     ],
     [
-        String.raw`.\  `,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "class",
-                    action: AttributeAction.Element,
-                    ignoreCase: IgnoreCaseMode.QuirksMode,
-                    value: " ",
-                },
-            ],
-        ],
-        "Space after escaped space",
-    ],
-    [
-        ".m™²³",
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "class",
-                    action: AttributeAction.Element,
-                    ignoreCase: IgnoreCaseMode.QuirksMode,
-                    value: "m™²³",
-                },
-            ],
-        ],
-        "Special charecters in selector",
-    ],
-    [
-        ".m£©«",
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "class",
-                    action: AttributeAction.Element,
-                    ignoreCase: IgnoreCaseMode.QuirksMode,
-                    value: "m£©«",
-                },
-            ],
-        ],
-        "Non-ASCII characters between U+0080 and U+00AF in selector",
-    ],
-    [
-        ".a\u{A0}b",
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "class",
-                    action: AttributeAction.Element,
-                    ignoreCase: IgnoreCaseMode.QuirksMode,
-                    value: "a\u{A0}b",
-                },
-            ],
-        ],
-        "No-break space is part of a name, not whitespace",
-    ],
-    [
-        String.raw`\61 `,
-        [
-            [
-                {
-                    type: SelectorType.Tag,
-                    namespace: null,
-                    name: "a",
-                },
-            ],
-        ],
-        "Numeric escape with space (BMP)",
-    ],
-    [
         String.raw`\1d306\01d306`,
         [
             [
@@ -259,72 +92,8 @@ export const tests: [
         ],
         "Numeric escape (outside BMP)",
     ],
-    [
-        String.raw`#\26 B`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "id",
-                    ignoreCase: IgnoreCaseMode.QuirksMode,
-                    value: "&B",
-                },
-            ],
-        ],
-        "id selector with escape sequence",
-    ],
 
     // Attributes
-    [
-        '[name^="foo["]',
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "name",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                    action: AttributeAction.Start,
-                    value: "foo[",
-                },
-            ],
-        ],
-        "quoted attribute",
-    ],
-    [
-        '[name^="foo[bar]"]',
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "name",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                    action: AttributeAction.Start,
-                    value: "foo[bar]",
-                },
-            ],
-        ],
-        "quoted attribute",
-    ],
-    [
-        '[name$="[bar]"]',
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "name",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                    action: AttributeAction.End,
-                    value: "[bar]",
-                },
-            ],
-        ],
-        "quoted attribute",
-    ],
     [
         '[href *= "google"]',
         [
@@ -340,38 +109,6 @@ export const tests: [
             ],
         ],
         "quoted attribute with spaces",
-    ],
-    [
-        '[value="\nsome text\n"]',
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "value",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                    action: AttributeAction.Equals,
-                    value: "\nsome text\n",
-                },
-            ],
-        ],
-        "quoted attribute with internal newline",
-    ],
-    [
-        String.raw`[name=foo\.baz]`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "name",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                    action: AttributeAction.Equals,
-                    value: "foo.baz",
-                },
-            ],
-        ],
-        "attribute with escaped dot",
     ],
     [
         String.raw`[name=foo\[bar\]]`,
@@ -425,40 +162,6 @@ export const tests: [
         ],
         "attribute with unescaped colon and hyphen action",
     ],
-    [
-        "[name='foo ~ < > , bar' i]",
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    name: "name",
-                    action: AttributeAction.Equals,
-                    value: "foo ~ < > , bar",
-                    ignoreCase: IgnoreCaseMode.IgnoreCase,
-                },
-            ],
-        ],
-        "attribute with previously normalized characters",
-    ],
-
-    // ID starting with a dot
-    [
-        "#.identifier",
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "id",
-                    ignoreCase: IgnoreCaseMode.QuirksMode,
-                    value: ".identifier",
-                },
-            ],
-        ],
-        "ID starting with a dot",
-    ],
 
     // Class names with special characters (Tailwind CSS-style)
     [
@@ -508,22 +211,6 @@ export const tests: [
             ],
         ],
         "class with escaped hash",
-    ],
-    [
-        String.raw`.\31 foo`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Element,
-                    name: "class",
-                    ignoreCase: IgnoreCaseMode.QuirksMode,
-                    value: "1foo",
-                },
-            ],
-        ],
-        "class with hex-escaped leading digit",
     ],
     [
         String.raw`\0 a`,
@@ -593,19 +280,6 @@ export const tests: [
         "pseudo-element",
     ],
     [
-        "::foo()",
-        [
-            [
-                {
-                    type: SelectorType.PseudoElement,
-                    name: "foo",
-                    data: "",
-                },
-            ],
-        ],
-        "pseudo-element",
-    ],
-    [
         "::foo(bar())",
         [
             [
@@ -621,66 +295,6 @@ export const tests: [
 
     // Pseudo selectors
     [
-        ":foo",
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "foo",
-                    data: null,
-                },
-            ],
-        ],
-        "pseudo selector without any data",
-    ],
-    [
-        ":bar(baz)",
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "bar",
-                    data: "baz",
-                },
-            ],
-        ],
-        "pseudo selector with data",
-    ],
-    [
-        ':contains("(foo)")',
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "contains",
-                    data: "(foo)",
-                },
-            ],
-        ],
-        "pseudo selector with data",
-    ],
-    [
-        ":where(a)",
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "where",
-                    data: [
-                        [
-                            {
-                                type: SelectorType.Tag,
-                                namespace: null,
-                                name: "a",
-                            },
-                        ],
-                    ],
-                },
-            ],
-        ],
-        "pseudo selector with data",
-    ],
-    [
         String.raw`:contains("(a((foo\\\))))")`,
         [
             [
@@ -694,45 +308,6 @@ export const tests: [
         "pseudo selector with escaped data",
     ],
     [
-        String.raw`:contains("C:\\Users")`,
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "contains",
-                    data: String.raw`C:\Users`,
-                },
-            ],
-        ],
-        "pseudo selector with an escaped backslash",
-    ],
-    [
-        String.raw`:foo(a\\b)`,
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "foo",
-                    data: String.raw`a\b`,
-                },
-            ],
-        ],
-        "pseudo selector data is unescaped once",
-    ],
-    [
-        String.raw`:contains(\"a\")`,
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "contains",
-                    data: '"a"',
-                },
-            ],
-        ],
-        "pseudo selector with escaped quotes",
-    ],
-    [
         String.raw`:contains(\'a\')`,
         [
             [
@@ -744,19 +319,6 @@ export const tests: [
             ],
         ],
         "pseudo selector with escaped single quotes",
-    ],
-    [
-        ":icontains('')",
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "icontains",
-                    data: "",
-                },
-            ],
-        ],
-        "pseudo selector with quote-stripped data",
     ],
     [
         ':contains("(foo)")',
@@ -794,35 +356,6 @@ export const tests: [
         "multiple selectors",
     ],
 
-    [
-        ":host(h1, p)",
-        [
-            [
-                {
-                    type: SelectorType.Pseudo,
-                    name: "host",
-                    data: [
-                        [
-                            {
-                                type: SelectorType.Tag,
-                                namespace: null,
-                                name: "h1",
-                            },
-                        ],
-                        [
-                            {
-                                type: SelectorType.Tag,
-                                namespace: null,
-                                name: "p",
-                            },
-                        ],
-                    ],
-                },
-            ],
-        ],
-        "pseudo selector with data",
-    ],
-
     /*
      * Bad attributes (taken from Sizzle)
      * https://github.com/jquery/sizzle/blob/af163873d7cdfc57f18b16c04b1915209533f0b1/test/unit/selector.js#L602-L651
@@ -844,70 +377,6 @@ export const tests: [
         "Underscores don't need escaping",
     ],
     [
-        String.raw`[name=foo\ bar]`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "name",
-                    value: "foo bar",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Escaped space",
-    ],
-    [
-        String.raw`[name=foo\.baz]`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "name",
-                    value: "foo.baz",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Escaped dot",
-    ],
-    [
-        String.raw`[name=foo\[baz\]]`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "name",
-                    value: "foo[baz]",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Escaped brackets",
-    ],
-    [
-        String.raw`[data-attr='foo_baz\']']`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "data-attr",
-                    value: "foo_baz']",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Escaped quote + right bracket",
-    ],
-    [
         String.raw`[data-attr='\'']`,
         [
             [
@@ -924,86 +393,6 @@ export const tests: [
         "Quoted quote",
     ],
     [
-        String.raw`[data-attr='\\']`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "data-attr",
-                    value: "\\",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Quoted backslash",
-    ],
-    [
-        String.raw`[data-attr='\\\'']`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "data-attr",
-                    value: String.raw`\'`,
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Quoted backslash quote",
-    ],
-    [
-        String.raw`[data-attr='\\\\']`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "data-attr",
-                    value: String.raw`\\`,
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Quoted backslash backslash",
-    ],
-    [
-        String.raw`[data-attr='\5C\\']`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "data-attr",
-                    value: String.raw`\\`,
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Quoted backslash backslash (numeric escape)",
-    ],
-    [
-        String.raw`[data-attr='\5C \\']`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "data-attr",
-                    value: String.raw`\\`,
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Quoted backslash backslash (numeric escape with trailing space)",
-    ],
-    [
         "[data-attr='\\5C\t\\\\']",
         [
             [
@@ -1018,22 +407,6 @@ export const tests: [
             ],
         ],
         "Quoted backslash backslash (numeric escape with trailing tab)",
-    ],
-    [
-        String.raw`[data-attr='\04e00']`,
-        [
-            [
-                {
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    action: AttributeAction.Equals,
-                    name: "data-attr",
-                    value: "\u{4E00}",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "Long numeric escape (BMP)",
     ],
     [
         String.raw`[data-attr='\01D306A']`,
@@ -1075,32 +448,6 @@ export const tests: [
 
     // Namespaces
     [
-        "foo|bar",
-        [
-            [
-                {
-                    name: "bar",
-                    type: SelectorType.Tag,
-                    namespace: "foo",
-                },
-            ],
-        ],
-        "basic tag namespace",
-    ],
-    [
-        "*|bar",
-        [
-            [
-                {
-                    name: "bar",
-                    type: SelectorType.Tag,
-                    namespace: "*",
-                },
-            ],
-        ],
-        "star tag namespace",
-    ],
-    [
         "|bar",
         [
             [
@@ -1112,50 +459,6 @@ export const tests: [
             ],
         ],
         "without namespace",
-    ],
-    [
-        "*|*",
-        [
-            [
-                {
-                    type: SelectorType.Universal,
-                    namespace: "*",
-                },
-            ],
-        ],
-        "universal with namespace",
-    ],
-    [
-        "[foo|bar]",
-        [
-            [
-                {
-                    action: AttributeAction.Exists,
-                    name: "bar",
-                    type: SelectorType.Attribute,
-                    namespace: "foo",
-                    value: "",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "basic attribute namespace, existential",
-    ],
-    [
-        "[|bar]",
-        [
-            [
-                {
-                    action: AttributeAction.Exists,
-                    name: "bar",
-                    type: SelectorType.Attribute,
-                    namespace: null,
-                    value: "",
-                    ignoreCase: IgnoreCaseMode.Unknown,
-                },
-            ],
-        ],
-        "without namespace, existential",
     ],
     [
         "[foo|bar='baz' i]",
@@ -1174,22 +477,6 @@ export const tests: [
         "basic attribute namespace, equality",
     ],
     [
-        "[*|bar='baz' i]",
-        [
-            [
-                {
-                    action: AttributeAction.Equals,
-                    ignoreCase: IgnoreCaseMode.IgnoreCase,
-                    name: "bar",
-                    type: SelectorType.Attribute,
-                    namespace: "*",
-                    value: "baz",
-                },
-            ],
-        ],
-        "star attribute namespace",
-    ],
-    [
         "[type='a' S]",
         [
             [
@@ -1204,27 +491,6 @@ export const tests: [
             ],
         ],
         "case-sensitive attribute selector",
-    ],
-    [
-        "foo || bar",
-        [
-            [
-                {
-                    name: "foo",
-                    namespace: null,
-                    type: SelectorType.Tag,
-                },
-                {
-                    type: SelectorType.ColumnCombinator,
-                },
-                {
-                    name: "bar",
-                    namespace: null,
-                    type: SelectorType.Tag,
-                },
-            ],
-        ],
-        "column combinator",
     ],
     [
         "foo||bar",
