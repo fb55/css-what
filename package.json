@@ -34,7 +34,7 @@
         "lint": "npm run lint:ox && npm run lint:ts && npm run format:ox -- --check",
         "lint:ox": "oxlint",
         "lint:ts": "tsc",
-        "prepublishOnly": "npm run build",
+        "prepare": "npm run build",
         "test": "npm run test:vi && npm run lint",
         "test:vi": "vitest run"
     },
