@@ -307,8 +307,6 @@ export default defineConfig({
         {
             files: ["src/parse.ts"],
             rules: off(
-                // `parseSelector` moves its `selectorIndex` parameter through the text (18).
-                "no-param-reassign",
                 // The parser compares character codes with the members of `CharCode` (47).
                 "typescript/no-unsafe-enum-comparison",
                 // Tokens list their `type` first, and `JSON.stringify` shows the key order that the parser gives them (8).
