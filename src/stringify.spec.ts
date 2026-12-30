@@ -100,6 +100,7 @@ describe("Stringify pseudo-class arguments", () => {
         ":contains(-1foo)",
         ":contains(-)",
         ":icontains(2n)",
+        ":contains( a ):contains()::foo()",
     ])("preserves the text argument in %s", (selector) =>
         expect(stringify(parse(selector))).toBe(selector),
     );
@@ -107,7 +108,7 @@ describe("Stringify pseudo-class arguments", () => {
 
 describe("Stringify quoted attribute values", () => {
     it.each([
-        '[hreflang!="en"]',
+        '[hreflang!="en"][title=""]',
         // Only a `class` or `id` that is matched like one becomes `.` or `#`.
         '[class~="internal"]',
         // Digits are escaped in names, not in quoted values.

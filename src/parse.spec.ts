@@ -76,6 +76,7 @@ describe("Parse", () => {
         ["a\f", "a"],
         ["a\r", "a"],
         ["a +b", "a + b"],
+        [":not( [ a = b i ] )", ":not([a=b i])"],
         ["a:HOVER", "a:hover"],
         ["a:before", "a::before"],
         ["#.a", String.raw`#\.a`],
@@ -85,22 +86,16 @@ describe("Parse", () => {
         expect(parse(selector)).toStrictEqual(parse(same));
     });
 
-    it.each([
-        [":before", "before", null],
-        ["::foo()", "foo", ""],
-    ])("should parse the pseudo-element %s", (selector, name, data) => {
-        expect(parse(selector)).toStrictEqual([
-            [{ name, data, type: "pseudo-element" }],
-        ]);
-    });
-
     it("should name types and actions with these strings", () => {
         expect(Object.values(SelectorType).join(" ")).toBe(
             "attribute pseudo pseudo-element tag universal adjacent child descendant parent sibling column-combinator",
         );
-        expect(Object.values(AttributeAction).join(" ")).toBe(
-            "any element end equals exists hyphen not start",
-        );
+
+        const [tokens] = parse("[a][a=b][a~=b][a^=b][a$=b][a*=b][a!=b][a|=b]");
+
+        expect(
+            tokens.map((token) => "action" in token && token.action).join(" "),
+        ).toBe("exists equals element start end any not hyphen");
     });
 
     it("should parse deeply nested pseudo-selectors", () => {
