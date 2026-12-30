@@ -23,6 +23,7 @@ function test_invalid_selector(selector: string): void {
     expect(() => parse(selector)).toThrow(Error);
 }
 
+// oxlint-disable-next-line max-lines-per-function -- The suite lists the selectors of the Web Platform Tests.
 describe("web platform tests", () => {
     it("attribute selectors", () => {
         // Attribute presence and value selectors

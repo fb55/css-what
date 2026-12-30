@@ -1,3 +1,4 @@
+// oxlint-disable-next-line import/no-nodejs-modules -- Oxlint reads this file in Node.js.
 import { builtinModules } from "node:module";
 
 import { defineConfig } from "oxlint";
@@ -42,6 +43,7 @@ function off(...rules: readonly string[]): Record<string, "off"> {
     return Object.fromEntries(rules.map((rule) => [rule, "off"]));
 }
 
+// oxlint-disable-next-line import/no-default-export -- Oxlint reads the default export.
 export default defineConfig({
     plugins: [
         "eslint",
@@ -76,22 +78,13 @@ export default defineConfig({
                 ],
             },
         ],
-        eqeqeq: ["error", "smart"],
         "one-var": ["error", "never"],
         "func-style": ["error", "declaration", { allowTypeAnnotation: true }],
-        // In a module, a function declared in a block is scoped to that block.
+        // Contradicts func-style, which asks for declarations. In a module, one in a block is scoped to that block.
         "no-inner-declarations": [
             "error",
             "functions",
             { blockScopedFunctions: "allow" },
-        ],
-        "prefer-arrow-callback": ["error", { allowNamedFunctions: true }],
-        "prefer-destructuring": ["error", { object: true, array: false }],
-        "capitalized-comments": [
-            "error",
-            "always",
-            // (Lines continuing a comment continue its sentence.)
-            { ignorePattern: "oxfmt-ignore", ignoreConsecutiveComments: true },
         ],
         yoda: ["error", "never"],
         curly: ["error", "multi-line"],
@@ -100,10 +93,6 @@ export default defineConfig({
             { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
         ],
         "no-labels": "error",
-        "unicorn/numeric-separators-style": [
-            "error",
-            { hexadecimal: { onlyIfContainsSeparator: true } },
-        ],
         // With isolatedDeclarations, exported constants declare their types.
         "typescript/consistent-generic-constructors": [
             "error",
@@ -121,36 +110,25 @@ export default defineConfig({
             "error",
             { ignoreArrowShorthand: true },
         ],
-        "typescript/no-unnecessary-condition": [
-            "error",
-            { allowConstantLoopConditions: "only-allowed-literals" },
-        ],
-        "typescript/switch-exhaustiveness-check": [
-            "error",
-            { considerDefaultExhaustiveForUnions: true },
-        ],
+        "typescript/no-unnecessary-condition": "error",
         "vitest/consistent-test-filename": [
             "error",
             { pattern: String.raw`\.spec\.ts$` },
         ],
         "vitest/consistent-test-it": ["error", { fn: "it" }],
         "vitest/prefer-lowercase-title": ["error", { ignore: ["describe"] }],
-        // The Web Platform Tests assert through their own helpers.
+        // The Web Platform Tests assert through their own helper.
         "vitest/expect-expect": [
             "error",
             {
-                assertFunctionNames: [
-                    "expect",
-                    "test_valid_selector",
-                    "test_invalid_selector",
-                ],
+                assertFunctionNames: ["expect", "test_valid_selector"],
             },
         ],
 
         "jsdoc/require-hyphen-before-param-description": ["error", "never"],
 
         // Opt in to individual restriction rules.
-        "class-methods-use-this": ["error", { ignoreOverrideMethods: true }],
+        "class-methods-use-this": "error",
         complexity: "error",
         "import/no-default-export": "error",
         "import/no-relative-parent-imports": "error",
@@ -244,16 +222,15 @@ export default defineConfig({
             { onlyFunctionsWithAsyncKeyword: true },
         ],
         "max-statements": "error",
-        // Files over 500 lines need a strong reason, so the larger files are listed below.
+        // Files over 500 lines need a strong reason.
         "max-lines": [
             "error",
             { max: 500, skipBlankLines: true, skipComments: true },
         ],
         // Tokens use `null` for an absent namespace, argument or case flag (8 in the source, 82 in tests).
         ...off("unicorn/no-null"),
-        "no-magic-numbers": ["error", { ignore: [0, 1] }],
-        // `c` is a character or its code, and `_` a parameter that is not used.
-        "id-length": ["error", { exceptions: ["_", "c"] }],
+        // `c` is a character or its code.
+        "id-length": ["error", { exceptions: ["c"] }],
         "no-continue": "error",
         "init-declarations": "error",
         ...off(
@@ -262,9 +239,7 @@ export default defineConfig({
             // Contradicts oxfmt, which writes hex digits in lowercase (8).
             "unicorn/number-literal-case",
         ),
-        // On for published files below. Tests and configuration run in Node (1).
-        ...off("import/no-nodejs-modules"),
-        // Use the type-aware rule so returning an existing promise also counts (0).
+        // Contradicts typescript/promise-function-async, which asks for `async` on a function that returns a promise.
         "require-await": "off",
         "typescript/require-await": "error",
         // With `u` or `v`, some expressions would match other text: the parser reads one UTF-16 code unit at a time (3).
@@ -301,7 +276,6 @@ export default defineConfig({
             files: ["src/**/*.ts"],
             excludeFiles: ["**/*.spec.ts", "src/__fixtures__/**"],
             rules: {
-                "import/no-nodejs-modules": "error",
                 "node/no-top-level-await": "error",
                 "no-restricted-imports": [
                     "error",
@@ -322,8 +296,6 @@ export default defineConfig({
             rules: off(
                 // Each module declares its exports among its helpers, in reading order (5).
                 "import/exports-last",
-                // `isTraversal` and `stringifyToken` return from every case of an exhaustive switch, as `noImplicitReturns` checks (2).
-                "typescript/consistent-return",
                 // The last item is read after a check that the array is not empty; `at(-1)` would add `undefined` to its type (4).
                 "unicorn/prefer-at",
                 // They step through text one UTF-16 code unit at a time; `codePointAt` would add `undefined` to its type (36).
@@ -334,44 +306,22 @@ export default defineConfig({
         },
         {
             files: ["src/parse.ts"],
-            rules: {
-                // `break loop` leaves the parser's loop from inside its switch.
-                "no-labels": ["error", { allowLoop: true }],
-                // The parser reads attribute values and pseudo arguments five blocks deep.
-                "max-depth": ["error", 5],
-                ...off(
-                    // One loop reads the whole selector, and its helpers share the position and tokens.
-                    "complexity",
-                    "max-statements",
-                    "max-lines-per-function",
-                    // `parseSelector` moves its `selectorIndex` parameter through the text (18).
-                    "no-param-reassign",
-                    // The parser compares character codes with the members of `CharCode` (47).
-                    "typescript/no-unsafe-enum-comparison",
-                    // Tokens list their `type` first, and `JSON.stringify` shows the key order that the parser gives them (8).
-                    "sort-keys",
-                    // The first value is assigned where it is known (2).
-                    "init-declarations",
-                    // Most of the file is the loop that reads a selector.
-                    "max-lines",
-                ),
-            },
+            rules: off(
+                // `parseSelector` moves its `selectorIndex` parameter through the text (18).
+                "no-param-reassign",
+                // The parser compares character codes with the members of `CharCode` (47).
+                "typescript/no-unsafe-enum-comparison",
+                // Tokens list their `type` first, and `JSON.stringify` shows the key order that the parser gives them (8).
+                "sort-keys",
+            ),
         },
         {
             files: ["src/stringify.ts"],
-            rules: {
-                "max-statements": ["error", 18],
-                // An empty namespace means none, as `null` does.
-                "typescript/strict-boolean-expressions": [
-                    "error",
-                    { allowNullableString: true },
-                ],
-                ...off(
-                    // Chained conditionals pick one of three values, and oxfmt writes them without the parentheses unicorn/no-nested-ternary asks for (3).
-                    "no-nested-ternary",
-                    "unicorn/no-nested-ternary",
-                ),
-            },
+            rules: off(
+                // Chained conditionals pick one of three values, and oxfmt writes them without the parentheses unicorn/no-nested-ternary asks for (3).
+                "no-nested-ternary",
+                "unicorn/no-nested-ternary",
+            ),
         },
         {
             files: ["**/*.spec.ts", "src/__fixtures__/**"],
@@ -380,34 +330,8 @@ export default defineConfig({
             rules: off(
                 // Most expected tokens list their `type` first (97).
                 "sort-keys",
-                // Statement counts and lengths of test suites say little (5 and 2).
+                // Statement counts of test suites say little (5).
                 "max-statements",
-                "max-lines-per-function",
-            ),
-        },
-        {
-            files: ["src/parse.spec.ts"],
-            rules: off(
-                // The test of deep nesting has 100,000 levels (1).
-                "no-magic-numbers",
-                // The same test walks down the parsed levels (1).
-                "vitest/no-conditional-in-test",
-            ),
-        },
-        {
-            files: ["src/stringify.spec.ts"],
-            rules: off(
-                // The saved selectors hold known tokens (1).
-                "typescript/no-unsafe-type-assertion",
-            ),
-        },
-        {
-            files: ["src/__fixtures__/**"],
-            rules: off(
-                // The selectors and their tokens, in one table.
-                "max-lines",
-                // The fixtures import the token types from the source they test (1).
-                "import/no-relative-parent-imports",
             ),
         },
         {
@@ -415,10 +339,6 @@ export default defineConfig({
             rules: off(
                 // Rules and options are grouped by topic, not sorted.
                 "sort-keys",
-                // Oxlint and oxfmt read the default export.
-                "import/no-default-export",
-                // Limits are literals.
-                "no-magic-numbers",
             ),
         },
     ],

@@ -90,6 +90,7 @@ const pseudosToPseudoElements = new Set([
  * @param selector Selector to check.
  * @returns Whether `selector` is a traversal.
  */
+// oxlint-disable-next-line typescript/consistent-return -- Every type of token returns; TypeScript checks that none is missing.
 export function isTraversal(selector: Selector): selector is Traversal {
     switch (selector.type) {
         case SelectorType.Adjacent:
@@ -116,7 +117,11 @@ export const stripQuotesFromPseudos: Set<string> = new Set([
     "icontains",
 ]);
 
-function funescape(_: string, escaped: string, escapedWhitespace?: string) {
+function funescape(
+    _match: string,
+    escaped: string,
+    escapedWhitespace?: string,
+) {
     // A backslash at EOF (an empty escape) is a parse error → U+FFFD.
     if (escaped === "") {
         return "\u{FFFD}";
@@ -202,6 +207,7 @@ export function parse(selector: string): Selector[][] {
     return subselects;
 }
 
+/* oxlint-disable complexity, max-depth, max-lines, max-lines-per-function, max-statements -- One loop reads the whole selector, and its helpers share the position and the tokens. */
 function parseSelector(
     subselects: Selector[][],
     selector: string,
@@ -336,6 +342,7 @@ function parseSelector(
         name: string;
     }[] = [];
 
+    // oxlint-disable-next-line no-labels -- `break loop` leaves the loop from inside its switch.
     loop: while (selectorIndex < selector.length) {
         const firstChar = selector.charCodeAt(selectorIndex);
 
@@ -385,6 +392,7 @@ function parseSelector(
 
                 // Determine attribute name and namespace
 
+                // oxlint-disable-next-line init-declarations -- The branches below assign the name.
                 let name: string;
                 let namespace: string | null = null;
 
@@ -622,6 +630,7 @@ function parseSelector(
                 }
 
                 let namespace = null;
+                // oxlint-disable-next-line init-declarations -- The branches below assign the name.
                 let name: string;
 
                 if (firstChar === CharCode.Asterisk) {
@@ -650,6 +659,7 @@ function parseSelector(
                     selectorIndex += 1;
                     break;
                 } else {
+                    // oxlint-disable-next-line no-labels -- The selector ends here.
                     break loop;
                 }
 
