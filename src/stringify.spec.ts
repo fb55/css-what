@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+
+import out from "./__fixtures__/out.json" with { type: "json" };
 import { tests } from "./__fixtures__/tests.js";
 import { parse, stringify } from "./index.js";
 import {
-    type AttributeAction,
+    AttributeAction,
     type AttributeSelector,
     type Selector,
     SelectorType,
@@ -15,12 +16,12 @@ describe("Stringify & re-parse", () => {
     });
 
     describe("Collected Selectors (qwery, sizzle, nwmatcher)", () => {
-        const out: Record<string, Selector[][]> = JSON.parse(
-            readFileSync(`${__dirname}/__fixtures__/out.json`, "utf8"),
+        it.each(Object.entries(out as Record<string, Selector[][]>))(
+            "%s",
+            (_selector, expected) => {
+                expect(parse(stringify(expected))).toStrictEqual(expected);
+            },
         );
-        it.each(Object.entries(out))("%s", (_selector, expected) => {
-            expect(parse(stringify(expected))).toStrictEqual(expected);
-        });
     });
 });
 
@@ -43,12 +44,20 @@ describe("Stringify", () => {
     });
 
     it("should reject an unknown attribute action", () => {
-        const selector = parse("[a=b]")[0][0] as AttributeSelector;
-        const action = "unknown" as AttributeAction;
+        const selector: AttributeSelector = {
+            type: SelectorType.Attribute,
+            name: "a",
+            action: AttributeAction.Equals,
+            value: "b",
+            namespace: null,
+            ignoreCase: null,
+        };
 
-        expect(() => stringify([[{ ...selector, action }]])).toThrow(
-            "Shouldn't be here",
-        );
+        expect(() =>
+            // @ts-expect-error -- The test passes an action that does not exist.
+            // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- The action is invalid on purpose.
+            stringify([[{ ...selector, action: "unknown" }]]),
+        ).toThrow("Shouldn't be here");
     });
 });
 
@@ -75,6 +84,7 @@ describe("Stringify CSS spec compliance", () => {
         const ast = [
             [{ type: SelectorType.Tag as const, name, namespace: null }],
         ];
+
         expect(stringify(ast)).toBe(expected);
     });
 
@@ -82,6 +92,7 @@ describe("Stringify CSS spec compliance", () => {
         const ast = [
             [{ type: SelectorType.Tag as const, name, namespace: null }],
         ];
+
         expect(stringify(ast)).toBe(name);
     });
 });
@@ -120,6 +131,7 @@ describe("Stringify quoted attribute values", () => {
 
     it("still escapes quotes, backslashes, and control characters in digit-leading attribute values", () => {
         const selector = String.raw`[data-val="1\"2\\3\1 \a \7f "]`;
+
         expect(stringify(parse(selector))).toBe(selector);
     });
 });
@@ -135,9 +147,11 @@ describe("Stringify round-trips special characters in identifiers", () => {
         String.raw`[a\80 b]`,
         String.raw`.a\af b`,
     ];
+
     it.each(selectors)("%s", (selector) => {
         const original = parse(selector);
         const roundTripped = parse(stringify(original));
+
         expect(roundTripped).toStrictEqual(original);
     });
 });

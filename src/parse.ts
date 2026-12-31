@@ -10,11 +10,11 @@ import {
 
 // A hex escape consumes one CSS whitespace after it; a CRLF counts as one.
 const reName =
-    // eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- regex has no `u` flag; code-point escapes would require it and alter matching semantics
     /^[^#\\{}@(]?(?:\\(?:[\da-fA-F]{1,6}(?:\r\n|[ \t\n\f\r])?|.|$)|[\w\u0080-\uFFFF-])+/;
+// oxlint-disable-next-line prefer-named-capture-group -- `funescape` reads the groups by position, and named groups would add an object to every call.
 const reEscape = /\\([\da-f]{1,6}(?:\r\n|[ \t\n\f\r])?|(\s)|.|$)/gi;
 
-const enum CharCode {
+enum CharCode {
     LeftParenthesis = 40,
     RightParenthesis = 41,
     LeftSquareBracket = 91,
@@ -55,7 +55,7 @@ export const attributeActionPrefixes: Map<AttributeAction, string> = new Map([
     [AttributeAction.Hyphen, "|"],
 ]);
 
-const actionTypes = new Map<number, AttributeAction>();
+const actionTypes: Map<number, AttributeAction> = new Map();
 for (const [action, prefix] of attributeActionPrefixes) {
     if (prefix) actionTypes.set(prefix.charCodeAt(0), action);
 }
@@ -88,6 +88,7 @@ const pseudosToPseudoElements = new Set([
  * This is useful eg. in swapping the order of elements that
  * are not traversals.
  * @param selector Selector to check.
+ * @returns Whether `selector` is a traversal.
  */
 export function isTraversal(selector: Selector): selector is Traversal {
     switch (selector.type) {
@@ -124,7 +125,7 @@ function funescape(_: string, escaped: string, escapedWhitespace?: string) {
     const codePoint = Number.parseInt(escaped, 16);
 
     // NaN means non-codepoint (e.g., \X where X is not hex)
-    if (Number.isNaN(codePoint) || escapedWhitespace) {
+    if (Number.isNaN(codePoint) || escapedWhitespace !== undefined) {
         return escaped;
     }
 
@@ -149,7 +150,7 @@ export function unescapeCSS(cssString: string): string {
         return cssString;
     }
 
-    // eslint-disable-next-line unicorn/no-unsafe-string-replacement -- replacement is a function, not a string with `$` patterns; this is safe
+    // oxlint-disable-next-line unicorn/prefer-string-replace-all -- The pattern is global, and `replace` is faster here.
     return cssString.replace(reEscape, funescape);
 }
 
@@ -178,7 +179,6 @@ function isQuote(c: number): boolean {
 
 function isWhitespace(c: number): boolean {
     return (
-        // eslint-disable-next-line unicorn/prefer-includes-over-repeated-comparisons -- hot-path parser predicate; `.includes()` allocates an array per call
         c === CharCode.Space ||
         c === CharCode.Tab ||
         c === CharCode.NewLine ||
@@ -195,26 +195,12 @@ function isWhitespace(c: number): boolean {
  * the second contains the relevant tokens for that selector.
  */
 export function parse(selector: string): Selector[][] {
-    const subselects: Selector[][] = [];
-
-    const endIndex = parseSelector(subselects, selector, 0);
-
-    if (endIndex < selector.length) {
-        throw new Error(`Unmatched selector: ${selector.slice(endIndex)}`);
-    }
-
-    return subselects;
-}
-
-function parseSelector(
-    subselects: Selector[][],
-    selector: string,
-    selectorIndex: number,
-): number {
+    let selectorIndex = 0;
+    let subselects: Selector[][] = [];
     let tokens: Selector[] = [];
 
     function getName(offset: number): string {
-        const match = selector.slice(selectorIndex + offset).match(reName);
+        const match = reName.exec(selector.slice(selectorIndex + offset));
 
         if (!match) {
             throw new Error(
@@ -225,6 +211,16 @@ function parseSelector(
         const [name] = match;
         selectorIndex += offset + name.length;
         return unescapeCSS(name);
+    }
+
+    function skipComment() {
+        const endIndex = selector.indexOf("*/", selectorIndex + 2);
+
+        if (endIndex === -1) {
+            throw new Error("Comment was not terminated");
+        }
+
+        selectorIndex = endIndex + 2;
     }
 
     function stripWhitespace(offset: number) {
@@ -251,12 +247,10 @@ function parseSelector(
                 case CharCode.BackSlash: {
                     // Skip next character
                     selectorIndex += 1;
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case CharCode.LeftParenthesis: {
                     counter += 1;
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case CharCode.RightParenthesis: {
@@ -266,7 +260,6 @@ function parseSelector(
                         return selector.slice(start, selectorIndex++);
                     }
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
             }
@@ -301,13 +294,7 @@ function parseSelector(
         });
     }
 
-    /**
-     * We have finished parsing the current part of the selector.
-     *
-     * Remove descendant tokens at the end if they exist,
-     * and return the last index, so that parsing can be
-     * picked up from here.
-     */
+    /** Finish the current selector without trailing whitespace. */
     function finalizeSubselector() {
         if (tokens.at(-1)?.type === SelectorType.Descendant) {
             tokens.pop();
@@ -323,7 +310,7 @@ function parseSelector(
     stripWhitespace(0);
 
     if (selector.length === selectorIndex) {
-        return selectorIndex;
+        return subselects;
     }
 
     // Enclosing selectors of the nested pseudos (eg. `:is(…)`) being parsed.
@@ -345,43 +332,36 @@ function parseSelector(
             case CharCode.CarriageReturn: {
                 tokens.push({ type: SelectorType.Descendant });
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             // Traversals
             case CharCode.GreaterThan: {
                 addTraversal(SelectorType.Child);
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.LessThan: {
                 addTraversal(SelectorType.Parent);
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Tilde: {
                 addTraversal(SelectorType.Sibling);
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Plus: {
                 addTraversal(SelectorType.Adjacent);
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             // Special attribute selectors: .class, #id
             case CharCode.Period: {
                 addSpecialAttribute("class", AttributeAction.Element);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Hash: {
                 addSpecialAttribute("id", AttributeAction.Equals);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.LeftSquareBracket: {
@@ -425,7 +405,7 @@ function parseSelector(
                     selector.charCodeAt(selectorIndex),
                 );
 
-                if (possibleAction) {
+                if (possibleAction !== undefined) {
                     action = possibleAction;
 
                     if (
@@ -498,18 +478,17 @@ function parseSelector(
                     stripWhitespace(0);
 
                     // See if we have a force ignore flag
+                    // oxlint-disable-next-line no-bitwise -- `| 0x20` lowercases an ASCII letter.
                     switch (selector.charCodeAt(selectorIndex) | 0x20) {
                         // If the forceIgnore flag is set (either `i` or `s`), use that value
                         case CharCode.LowerI: {
                             ignoreCase = true;
                             stripWhitespace(1);
-                            // eslint-disable-next-line unicorn/no-break-in-nested-loop
                             break;
                         }
                         case CharCode.LowerS: {
                             ignoreCase = false;
                             stripWhitespace(1);
-                            // eslint-disable-next-line unicorn/no-break-in-nested-loop
                             break;
                         }
                     }
@@ -534,7 +513,6 @@ function parseSelector(
                 };
 
                 tokens.push(attributeSelector);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Colon: {
@@ -548,7 +526,6 @@ function parseSelector(
                                 ? unescapeCSS(readValueWithParenthesis())
                                 : null,
                     });
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
 
@@ -560,7 +537,6 @@ function parseSelector(
                         name,
                         data: null,
                     });
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
 
@@ -606,25 +582,17 @@ function parseSelector(
                     tokens = [];
                 }
 
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             case CharCode.Comma: {
                 finalizeSubselector();
                 tokens = [];
                 stripWhitespace(1);
-                // eslint-disable-next-line unicorn/no-break-in-nested-loop
                 break;
             }
             default: {
                 if (selector.startsWith("/*", selectorIndex)) {
-                    const endIndex = selector.indexOf("*/", selectorIndex + 2);
-
-                    if (endIndex === -1) {
-                        throw new Error("Comment was not terminated");
-                    }
-
-                    selectorIndex = endIndex + 2;
+                    skipComment();
 
                     // Remove whitespace at the start or after a traversal
                     if (
@@ -634,7 +602,6 @@ function parseSelector(
                         stripWhitespace(0);
                     }
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
 
@@ -652,7 +619,6 @@ function parseSelector(
                     ) {
                         addTraversal(SelectorType.ColumnCombinator);
                         stripWhitespace(2);
-                        // eslint-disable-next-line unicorn/no-break-in-nested-loop
                         break;
                     }
                 } else if (reName.test(selector.slice(selectorIndex))) {
@@ -666,10 +632,13 @@ function parseSelector(
                     ({ subselects, tokens } = stack[stack.length - 1]);
                     stack.pop();
                     selectorIndex += 1;
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 } else {
                     break loop;
+                }
+
+                while (selector.startsWith("/*", selectorIndex)) {
+                    skipComment();
                 }
 
                 if (
@@ -686,6 +655,14 @@ function parseSelector(
                     } else {
                         name = getName(1);
                     }
+                }
+
+                const last = tokens.at(-1);
+
+                if (last && !isTraversal(last)) {
+                    throw new Error(
+                        "Did not expect a type selector after another simple selector.",
+                    );
                 }
 
                 tokens.push(
@@ -705,5 +682,9 @@ function parseSelector(
         );
     }
 
-    return selectorIndex;
+    if (selectorIndex < selector.length) {
+        throw new Error(`Unmatched selector: ${selector.slice(selectorIndex)}`);
+    }
+
+    return subselects;
 }
