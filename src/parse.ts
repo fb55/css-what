@@ -116,6 +116,23 @@ export const stripQuotesFromPseudos: Set<string> = new Set([
     "icontains",
 ]);
 
+/** Pseudo-classes that accept a selector list, eg. `:nth-child(2n of .a)`. */
+const pseudosWithOfSelector = new Set(["nth-child", "nth-last-child"]);
+
+/**
+ * Finds the `of S` part of a pseudo-class argument. `S` is a selector, so its
+ * escapes have to stay: `.a\:b` and `.a:b` are different selectors.
+ * @param name Name of the pseudo-class.
+ * @param data Argument of the pseudo-class.
+ * @returns Index of the `of S` part, or the length of `data` without one.
+ */
+export function getOfSelectorIndex(name: string, data: string): number {
+    const formula = pseudosWithOfSelector.has(name)
+        ? /^[^"'()[\]]*?(?=\sof\s)/i.exec(data)
+        : null;
+    return formula ? formula[0].length : data.length;
+}
+
 function funescape(_: string, escaped: string, escapedWhitespace?: string) {
     // A backslash at EOF (an empty escape) is a parse error → U+FFFD.
     if (escaped === "") {
@@ -560,13 +577,15 @@ export function parse(selector: string): Selector[][] {
                     } else {
                         data = readValueWithParenthesis();
                         const quot = data.charCodeAt(0);
+                        const ofIndex = getOfSelectorIndex(name, data);
 
                         data =
                             stripQuotesFromPseudos.has(name) &&
                             quot === data.charCodeAt(data.length - 1) &&
                             isQuote(quot)
                                 ? unescapeCSSString(data.slice(1, -1))
-                                : unescapeCSS(data);
+                                : unescapeCSS(data.slice(0, ofIndex)) +
+                                  data.slice(ofIndex);
                     }
                 }
 

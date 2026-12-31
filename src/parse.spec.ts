@@ -253,3 +253,24 @@ describe("Hex escapes followed by other whitespace", () => {
         expect(() => parse(".\\4A\v")).toThrow("Unmatched selector");
     });
 });
+
+describe("The selector of :nth-child(An+B of S)", () => {
+    it.each([
+        [
+            String.raw`:nth-child(2n of .md\:flex)`,
+            "nth-child",
+            String.raw`2n of .md\:flex`,
+        ],
+        [
+            String.raw`:nth-last-child(1 OF [title="a\"b"])`,
+            "nth-last-child",
+            String.raw`1 OF [title="a\"b"]`,
+        ],
+        [String.raw`:nth-child(2\6e)`, "nth-child", "2n"],
+        [String.raw`:lang(a\:b)`, "lang", "a:b"],
+    ])("should only keep escapes in a selector: %s", (selector, name, data) => {
+        expect(parse(selector)).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name, data }],
+        ]);
+    });
+});

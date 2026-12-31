@@ -123,6 +123,21 @@ describe("Stringify pseudo-class arguments", () => {
     );
 });
 
+describe("Stringify the selector of :nth-child(An+B of S)", () => {
+    it.each([
+        ":nth-child(2n of .a)",
+        ":nth-child(2n+1 of :not(.a), p)",
+        String.raw`:nth-child(even of .md\:flex)`,
+        String.raw`:nth-last-child(1 OF [title="a\"b"])`,
+        String.raw`:is(:nth-child(1 of .\31 0))`,
+    ])("%s", (selector) => {
+        const parsed = parse(selector);
+
+        expect(stringify(parsed)).toBe(selector);
+        expect(parse(stringify(parsed))).toStrictEqual(parsed);
+    });
+});
+
 describe("Stringify quoted attribute values", () => {
     it.each(['[data-id="123"]', '[tabindex="-1"]', '[data-sign="-"]'])(
         "does not apply identifier digit/hyphen escaping to %s",
