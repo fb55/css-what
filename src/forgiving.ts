@@ -29,12 +29,6 @@ interface Block {
 /** The type selector that stands for a nested list. No name can start like this. */
 const REFERENCE = "\0_";
 
-/** The closing brackets that aren't a parenthesis. */
-const closers = new Map([
-    ["[", "]"],
-    ["{", "}"],
-]);
-
 // The space that can follow an escaped code point.
 const reSpace = String.raw`(?:\r\n|[ \t\n\f\r])?`;
 const reEscape = String.raw`\\(?:[\da-f]{1,6}${reSpace}|[^\n\f\r])`;
@@ -125,8 +119,12 @@ function openBlock(outer: Block, match: RegExpExecArray): Block {
         outer.list.text += input.slice(outer.list.start, end) + REFERENCE;
     }
 
+    let closer = ")";
+    if (token === "[") closer = "]";
+    else if (token === "{") closer = "}";
+
     return {
-        closer: closers.get(token) ?? ")",
+        closer,
         hasSelectors,
         isForgiving,
         list: isForgiving ? createList(end) : outer.list,
