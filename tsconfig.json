@@ -4,23 +4,22 @@
         "module": "nodenext",
         "moduleResolution": "nodenext",
         "declaration": true,
-        "rootDir": "src",
-        "outDir": "dist",
+        "noEmit": true,
+        "types": ["node"],
+        "skipLibCheck": true,
 
         "strict": true,
 
-        "isolatedDeclarations": true,
+        "exactOptionalPropertyTypes": true,
+        "forceConsistentCasingInFileNames": true,
         "isolatedModules": true,
+        "noFallthroughCasesInSwitch": true,
+        "noImplicitOverride": true,
+        "noImplicitReturns": true,
+        "noPropertyAccessFromIndexSignature": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true,
-        "noImplicitReturns": true,
-        "noFallthroughCasesInSwitch": true
+        "resolveJsonModule": true
     },
-    "include": ["src"],
-    "exclude": [
-        "**/*.spec.ts",
-        "**/__fixtures__/*",
-        "**/__tests__/*",
-        "**/__snapshots__/*"
-    ]
+    "include": ["src", "*.config.ts"]
 }
