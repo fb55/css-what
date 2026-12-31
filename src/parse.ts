@@ -146,8 +146,20 @@ function unescapeCSS(cssString: string) {
         return cssString;
     }
 
-    // oxlint-disable-next-line unicorn/prefer-string-replace-all -- The pattern is global, and `replace` is faster here.
     return cssString.replace(reEscape, funescape);
+}
+
+/**
+ * Finds the end of an escape. The whitespace after a hex escape belongs to it.
+ * @param selector Selector with the escape.
+ * @param index Index of the escape's backslash.
+ * @returns The index after the escape.
+ */
+function getEscapeEnd(selector: string, index: number) {
+    // The pattern matches at every backslash.
+    reEscape.lastIndex = index;
+    reEscape.test(selector);
+    return reEscape.lastIndex;
 }
 
 /**
@@ -458,20 +470,11 @@ export function parse(selector: string): Selector[][] {
                             selector.charCodeAt(selectorIndex) !==
                                 CharCode.RightSquareBracket
                         ) {
-                            if (
+                            selectorIndex =
                                 selector.charCodeAt(selectorIndex) ===
                                 CharCode.BackSlash
-                            ) {
-                                /*
-                                 * Skip the whole escape, a hex escape can end with whitespace.
-                                 * `reEscape` matches at every backslash.
-                                 */
-                                reEscape.lastIndex = selectorIndex;
-                                reEscape.test(selector);
-                                selectorIndex = reEscape.lastIndex;
-                            } else {
-                                selectorIndex += 1;
-                            }
+                                    ? getEscapeEnd(selector, selectorIndex)
+                                    : selectorIndex + 1;
                         }
 
                         value = unescapeCSS(
