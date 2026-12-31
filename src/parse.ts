@@ -144,6 +144,7 @@ function funescape(_: string, escaped: string, escapedWhitespace?: string) {
 /**
  * Decodes the CSS escapes in `cssString`.
  * @param cssString Text as written in a selector.
+ * @returns The decoded text.
  */
 export function unescapeCSS(cssString: string): string {
     if (!cssString.includes("\\")) {

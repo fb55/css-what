@@ -1,39 +1,39 @@
 import { parse as parseStrict, unescapeCSS, unpackPseudos } from "./parse.js";
 import { type Selector, SelectorType } from "./types.js";
 
-/** Options for parsing CSS selectors. */
-export interface ParseOptions {
-    /** Drop selectors that fail to parse from `:is()` and `:where()`. */
-    forgiving?: boolean;
-}
-
-/** An open `:is()` or `:where()`, or the whole input. */
+/** The whole input, or the argument of an `:is()` or `:where()`. */
 interface List {
-    /** The current selector up to `start`, with a reference for each nested list. */
-    text: string;
-    /** Index of the first character that is not in `text` yet. */
-    start: number;
     /** The nested lists in the current selector. */
     nested: Selector[][][];
     /** The selectors that parsed so far. */
     selectors: Selector[][];
+    /** Index of the first character that is not in `text` yet. */
+    start: number;
+    /** The current selector up to `start`, with a reference for each nested list. */
+    text: string;
 }
 
-/** An open bracket. */
+/** An open bracket, or the whole input. */
 interface Block {
     closer: string;
     /** Whether the block contains selectors, as in `:not()`. */
     hasSelectors: boolean;
-    /** If the block is a forgiving list, the list around it. */
-    outer?: List;
+    /** Whether the block is an `:is()` or `:where()`, which has its own `list`. */
+    isForgiving: boolean;
+    /** The innermost list around the content of the block. */
+    list: List;
+    /** The block around this one. The whole input has none. */
+    outer?: Block;
 }
 
 /** The type selector that stands for a nested list. No name can start like this. */
 const REFERENCE = "\0_";
 
-function isForgiving(name: string): boolean {
-    return name === "is" || name === "where";
-}
+/** The closing brackets that aren't a parenthesis. */
+const closers = new Map([
+    ["[", "]"],
+    ["{", "}"],
+]);
 
 // The space that can follow an escaped code point.
 const reSpace = String.raw`(?:\r\n|[ \t\n\f\r])?`;
@@ -47,14 +47,14 @@ const reToken = new RegExp(
     [
         // Comment
         String.raw`\/\*(?:[^]*?\*\/|[^]*)`,
-        // String, which also ends at a line break
-        String.raw`(["'])(?:(?!\1)[^\\\n\f\r]|${reEscape}|\\(?:\r\n|[\n\f\r]))*(?:\1|[\n\f\r]|\\?$)`,
         // Unquoted URL
         String.raw`(?::+|<!--|(?<![\w\u0080-\uFFFF#@-]))${reUrl}\((?![ \t\n\f\r]*["'])(?:[^\\)]|\\[^])*(?:\)|\\?$)`,
         // Escape, with the rest of its name, as no URL starts in there
         `${reEscape}${reRestOfName}`,
         // Name of a pseudo, with the parenthesis after it
         String.raw`(:+${reRestOfName})\(?`,
+        // String, which also ends at a line break
+        String.raw`(["'])(?:(?!\2)[^\\\n\f\r]|${reEscape}|\\(?:\r\n|[\n\f\r]))*(?:\2|[\n\f\r]|\\?$)`,
         String.raw`[()[\]{},]`,
     ].join("|"),
     "gi",
@@ -69,47 +69,79 @@ const reToken = new RegExp(
  */
 function insertLists(parsed: Selector[][], nested: Selector[][][]): void {
     const pending = parsed.flat();
-    let remaining = nested.length;
 
-    while (remaining > 0) {
+    while (nested.length > 0) {
         const token = pending.pop();
 
         if (!token) throw new Error("Nested list not found");
-        if (token.type !== SelectorType.Pseudo || !Array.isArray(token.data)) {
-            continue;
-        }
 
-        const [[first]] = token.data;
+        if (token.type === SelectorType.Pseudo && Array.isArray(token.data)) {
+            const [[first]] = token.data;
 
-        if (
-            isForgiving(token.name) &&
-            first.type === SelectorType.Tag &&
-            first.name === REFERENCE
-        ) {
-            // `pending` gives the last list first.
-            remaining -= 1;
-            token.data = nested[remaining];
-        } else {
-            for (const inner of token.data.flat()) pending.push(inner);
+            if (first.type === SelectorType.Tag && first.name === REFERENCE) {
+                // `pending` gives the last list first.
+                token.data = nested.pop() ?? null;
+            } else {
+                for (const inner of token.data.flat()) pending.push(inner);
+            }
         }
     }
 }
 
+function createList(start: number): List {
+    return { nested: [], selectors: [], start, text: "" };
+}
+
 /**
- * Parses the current selector of `list` and adds it if it is valid.
+ * Ends the current selector of `list`, and adds it if it is valid.
  * @param list List to add to.
- * @param rest The part of the selector that is not in `list.text` yet.
- * @returns Whether the selector is valid.
+ * @param selector The whole input.
+ * @param end Index of the comma or parenthesis after the selector.
  */
-function didAddSelector(list: List, rest: string): boolean {
+function endSelector(list: List, selector: string, end: number): void {
+    const { nested, start, text } = list;
+    list.nested = [];
+    list.start = end + 1;
+    list.text = "";
+
     try {
-        const parsed = parseStrict(list.text + rest);
-        insertLists(parsed, list.nested);
+        const parsed = parseStrict(text + selector.slice(start, end));
+        insertLists(parsed, nested);
         for (const tokens of parsed) list.selectors.push(tokens);
-        return true;
     } catch {
-        return false;
+        // An invalid selector is dropped.
     }
+}
+
+function openBlock(outer: Block, match: RegExpExecArray): Block {
+    const { 0: token, 1: pseudo = "", index, input } = match;
+    const end = index + token.length;
+    // Without its first colon, so that a pseudo-element keeps one.
+    const name = unescapeCSS(pseudo).slice(1).toLowerCase();
+    const hasSelectors = outer.hasSelectors && unpackPseudos.has(name);
+    const isForgiving = hasSelectors && (name === "is" || name === "where");
+
+    if (isForgiving) {
+        outer.list.text += input.slice(outer.list.start, end) + REFERENCE;
+    }
+
+    return {
+        closer: closers.get(token) ?? ")",
+        hasSelectors,
+        isForgiving,
+        list: isForgiving ? createList(end) : outer.list,
+        outer,
+    };
+}
+
+function closeBlock(block: Block, outer: Block, match: RegExpExecArray): Block {
+    if (block.isForgiving) {
+        endSelector(block.list, match.input, match.index);
+        outer.list.nested.push(block.list.selectors);
+        outer.list.start = match.index;
+    }
+
+    return outer;
 }
 
 /**
@@ -117,69 +149,47 @@ function didAddSelector(list: List, rest: string): boolean {
  * and gives them to the strict parser one by one. A nested list is parsed first
  * and replaced with a short reference, so that no text is parsed twice.
  * @param selector Selector to parse.
+ * @returns The selectors, as from the strict parser.
  */
 function parseForgiving(selector: string): Selector[][] {
-    // As in CSS. An escape doesn't give this character either.
-    selector = selector.replaceAll("\0", "\u{FFFD}");
-
-    const blocks: Block[] = [];
-    let list: List = { text: "", start: 0, nested: [], selectors: [] };
+    const list = createList(0);
+    let block: Block = {
+        closer: "",
+        hasSelectors: true,
+        isForgiving: false,
+        list,
+    };
 
     for (const match of selector.matchAll(reToken)) {
-        const { 0: token, 2: pseudo, index } = match;
-        const end = index + token.length;
-        const block = blocks.at(-1);
+        const { 0: token, 1: pseudo, index } = match;
 
         // After a pseudo's name, the parenthesis is the only other character.
         if (pseudo ? token !== pseudo : "([{".includes(token)) {
-            // Without its first colon, so that a pseudo-element keeps one.
-            const name = pseudo
-                ? unescapeCSS(pseudo).slice(1).toLowerCase()
-                : "";
-            const hasSelectors =
-                block?.hasSelectors !== false && unpackPseudos.has(name);
-            const opened: Block = {
-                closer: token === "[" ? "]" : token === "{" ? "}" : ")",
-                hasSelectors,
-            };
-            blocks.push(opened);
-
-            if (hasSelectors && isForgiving(name)) {
-                list.text += `${selector.slice(list.start, end)}${REFERENCE}`;
-                opened.outer = list;
-                list = { text: "", start: end, nested: [], selectors: [] };
-            }
-        } else if (token === block?.closer) {
-            blocks.pop();
-
-            if (block.outer) {
-                didAddSelector(list, selector.slice(list.start, index));
-                block.outer.nested.push(list.selectors);
-                block.outer.start = index;
-                list = block.outer;
-            }
-        } else if (token === "," && block?.outer) {
-            didAddSelector(list, selector.slice(list.start, index));
-            list = { ...list, text: "", start: end, nested: [] };
+            block = openBlock(block, match);
+        } else if (token === block.closer && block.outer) {
+            block = closeBlock(block, block.outer, match);
+        } else if (token === "," && block.isForgiving) {
+            endSelector(block.list, selector, index);
         }
     }
 
-    if (
-        blocks.length === 0 &&
-        didAddSelector(list, selector.slice(list.start))
-    ) {
-        return list.selectors;
-    }
+    if (!block.outer) endSelector(list, selector, selector.length);
 
     // Use the strict parser when a block stays open or the outer selector fails.
-    return parseStrict(selector);
+    return list.selectors.length > 0 ? list.selectors : parseStrict(selector);
+}
+
+/** Options for parsing CSS selectors. */
+export interface ParseOptions {
+    /** Drop selectors that fail to parse from `:is()` and `:where()`. */
+    forgiving?: boolean;
 }
 
 /**
  * Parses `selector`.
  * @param selector Selector to parse.
+ * @returns The selectors, each as an array of its tokens.
  */
-// biome-ignore lint/style/useUnifiedTypeSignatures: This overload keeps `selectors.map(parse)` valid.
 export function parse(selector: string): Selector[][];
 /**
  * Parses `selector`.
@@ -189,8 +199,13 @@ export function parse(selector: string): Selector[][];
  * The first dimension represents selectors separated by commas (eg. `sub1, sub2`),
  * the second contains the relevant tokens for that selector.
  */
+// oxlint-disable-next-line typescript/unified-signatures -- The overload without options keeps `selectors.map(parse)` valid.
 export function parse(selector: string, options?: ParseOptions): Selector[][];
 export function parse(selector: string, options?: ParseOptions): Selector[][] {
-    if (options?.forgiving) return parseForgiving(selector);
+    if (options?.forgiving ?? false) {
+        // As in CSS. An escape doesn't give this character either.
+        return parseForgiving(selector.replaceAll("\0", "\u{FFFD}"));
+    }
+
     return parseStrict(selector);
 }
