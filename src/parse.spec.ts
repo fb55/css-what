@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+
+import out from "./__fixtures__/out.json" with { type: "json" };
 import { tests } from "./__fixtures__/tests.js";
 import { parse } from "./parse.js";
 import {
@@ -39,12 +40,14 @@ describe("Parse", () => {
     });
 
     describe("Collected selectors (qwery, sizzle, nwmatcher)", () => {
-        const out: Record<string, unknown> = JSON.parse(
-            readFileSync(`${__dirname}/__fixtures__/out.json`, "utf8"),
-        );
         it.each(Object.entries(out))("%s", (selector, expected) => {
             expect(parse(selector)).toStrictEqual(expected);
         });
+    });
+
+    it("should accept comments between a prefix and its `|`", () => {
+        expect(parse("*/**/|a")).toStrictEqual(parse("*|a"));
+        expect(parse("svg/**//**/|a")).toStrictEqual(parse("svg|a"));
     });
 
     it.each(broken)("should not parse — %s", (selector) => {
@@ -60,17 +63,38 @@ describe("Parse", () => {
 
     it("should not start a name with an at sign", () => {
         expect(() => parse("@media")).toThrow(Error);
-        expect(parse(String.raw`\@media`)).toEqual([
+        expect(parse(String.raw`\@media`)).toStrictEqual([
             [{ name: "@media", namespace: null, type: "tag" }],
         ]);
     });
 
     it("should not continue a compound with an opening parenthesis", () => {
         expect(() => parse("div(x")).toThrow("Unmatched selector: (x");
-        expect(parse(String.raw`div\(x`)).toEqual([
+        expect(parse(String.raw`div\(x`)).toStrictEqual([
             [{ name: "div(x", namespace: null, type: "tag" }],
         ]);
     });
+
+    it.each([
+        "a/**/b",
+        ".a/**/|b",
+        "*a",
+        "a|b|c",
+        "#a]b",
+        ".a/**/b",
+        ".a*",
+        "[a]b",
+        ":hover/**/b",
+        "::before/**/b",
+        ":is(.a/**/b)",
+    ])(
+        "should reject a type selector after another simple selector — %s",
+        (selector) => {
+            expect(() => parse(selector)).toThrow(
+                "Did not expect a type selector after another simple selector.",
+            );
+        },
+    );
 
     it("should report an attribute selector that ends after its name", () => {
         expect(() => parse("[foo")).toThrow(
@@ -80,17 +104,23 @@ describe("Parse", () => {
 
     it("should not start a name with an opening parenthesis", () => {
         expect(() => parse("ns|(x")).toThrow("Expected name, found |(x");
-        expect(parse(String.raw`ns|\(x`)).toEqual([
+        expect(parse(String.raw`ns|\(x`)).toStrictEqual([
             [{ name: "(x", namespace: "ns", type: "tag" }],
         ]);
     });
 
+    it("should report an open pseudo before trailing input", () => {
+        expect(() => parse(":not(a!)")).toThrow(
+            "Missing closing parenthesis in :not (:not(a!))",
+        );
+    });
+
     it("should ignore comments", () => {
-        expect(parse("/* comment1 */ /**/ foo /*comment2*/")).toEqual([
+        expect(parse("/* comment1 */ /**/ foo /*comment2*/")).toStrictEqual([
             [{ name: "foo", namespace: null, type: "tag" }],
         ]);
 
-        expect(() => parse("/*/")).toThrowError("Comment was not terminated");
+        expect(() => parse("/*/")).toThrow("Comment was not terminated");
     });
 
     it.each([
@@ -104,7 +134,7 @@ describe("Parse", () => {
     );
 
     it("should support legacy pseudo-elements with single colon", () => {
-        expect(parse(":before")).toEqual([
+        expect(parse(":before")).toStrictEqual([
             [{ name: "before", data: null, type: "pseudo-element" }],
         ]);
     });
@@ -132,24 +162,27 @@ describe("Parse", () => {
 
     it("should report unclosed deeply nested pseudo-selectors", () => {
         const selector = `:not(${":has(".repeat(100_000)}a`;
+
         expect(() => parse(selector)).toThrow(
             `Missing closing parenthesis in :has (${selector})`,
         );
     });
 });
 
-const attribute = (value: string): Selector[][] => [
-    [
-        {
-            type: SelectorType.Attribute,
-            namespace: null,
-            action: AttributeAction.Equals,
-            name: "title",
-            value,
-            ignoreCase: IgnoreCaseMode.Unknown,
-        },
-    ],
-];
+function attribute(value: string): Selector[][] {
+    return [
+        [
+            {
+                type: SelectorType.Attribute,
+                namespace: null,
+                action: AttributeAction.Equals,
+                name: "title",
+                value,
+                ignoreCase: IgnoreCaseMode.Unknown,
+            },
+        ],
+    ];
+}
 
 describe("Escapes in quoted values", () => {
     it.each([

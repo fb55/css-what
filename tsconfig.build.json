@@ -1,0 +1,14 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noEmit": false,
+        "outDir": "dist",
+        "rootDir": "./src",
+        "lib": ["ES2022"],
+        "isolatedDeclarations": true,
+        "skipLibCheck": false,
+        "types": []
+    },
+    "include": ["src"],
+    "exclude": ["**/*.spec.ts", "**/__fixtures__/*"]
+}

@@ -52,7 +52,7 @@ const charsToEscapeInName = new Set(
         "}",
     ].map((c) => c.charCodeAt(0)),
 );
-// A raw U+0080 to U+00AF after the first character can end a name early.
+// Kept escaped: css-what 8.1.0 and earlier end a name at a raw U+0080 to U+00AF.
 for (let code = 0x80; code < 0xb0; code++) {
     charsToEscapeInName.add(code);
 }
@@ -74,11 +74,12 @@ const pseudosWithNumericArguments = new Set([
 /**
  * Turns `selector` back into a string.
  * @param selector Selector to stringify.
+ * @returns The selector as CSS.
  */
 export function stringify(selector: Selector[][]): string {
     let result = "";
     // Nested selectors (eg. in `:is(…)`) are added to this stack.
-    const stack = [{ selector, group: 0, index: 0 }];
+    const stack = [{ group: 0, index: 0, selector }];
 
     while (stack.length > 0) {
         const frame = stack[stack.length - 1];
@@ -104,7 +105,7 @@ export function stringify(selector: Selector[][]): string {
                 token.type === SelectorType.Pseudo &&
                 Array.isArray(token.data)
             ) {
-                stack.push({ selector: token.data, group: 0, index: 0 });
+                stack.push({ group: 0, index: 0, selector: token.data });
             }
 
             frame.index++;
@@ -114,6 +115,7 @@ export function stringify(selector: Selector[][]): string {
     return result;
 }
 
+// oxlint-disable-next-line complexity, max-statements, max-lines-per-function -- One case per token type.
 function stringifyToken(
     token: Selector,
     index: number,
@@ -226,6 +228,7 @@ function stringifyToken(
                 charsToEscapeInAttributeValue,
                 false,
             )}"${
+                // oxlint-disable-next-line typescript/strict-boolean-expressions -- `true` and `"quirks"` both mean ` i`.
                 token.ignoreCase === null ? "" : token.ignoreCase ? " i" : " s"
             }]`;
         }
@@ -263,11 +266,17 @@ function getNamespace(namespace: string | null): string {
           }|`;
 }
 
+// These identifiers are safe in all three escaping contexts.
+const simpleName = /^[a-zA-Z_][\w-]*$/;
+
 function escapeName(
     name: string,
     charsToEscape: Set<number>,
     shouldEscapeLeadingDigits = true,
 ): string {
+    // For short names, the loop below costs less than a regular expression.
+    if (name.length > 4 && simpleName.test(name)) return name;
+
     let lastIndex = 0;
     let escapedName = "";
 
