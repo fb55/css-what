@@ -1,8 +1,10 @@
+/* oxlint-disable max-lines -- One table of selectors and their tokens. */
 import {
     AttributeAction,
     IgnoreCaseMode,
     type Selector,
     SelectorType,
+    // oxlint-disable-next-line import/no-relative-parent-imports -- The table uses the token types of the source.
 } from "../types.js";
 
 export const tests: [
