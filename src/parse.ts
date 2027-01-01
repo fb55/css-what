@@ -482,6 +482,7 @@ export function parse(selector: string): Selector[][] {
                                 CharCode.RightSquareBracket
                         ) {
                             selectorIndex =
+                                // Skip all of an escape, which can hold a space
                                 selector.charCodeAt(selectorIndex) ===
                                 CharCode.BackSlash
                                     ? getEscapeEnd(selector, selectorIndex)
