@@ -31,12 +31,11 @@ export enum SelectorType {
  * the current stand-in that will allow code to be updated
  * without big changes.
  */
-// oxlint-disable-next-line sort-keys -- Sorting would change the order of `Object.keys(IgnoreCaseMode)`.
 export const IgnoreCaseMode = {
-    Unknown: null,
-    QuirksMode: "quirks",
-    IgnoreCase: true,
     CaseSensitive: false,
+    IgnoreCase: true,
+    QuirksMode: "quirks",
+    Unknown: null,
 } as const;
 
 /** `[attr]`-style selector token. */
