@@ -130,10 +130,22 @@ describe("Stringify the selector of :nth-child(An+B of S)", () => {
         String.raw`:nth-child(even of .md\:flex)`,
         String.raw`:nth-last-child(1 OF [title="a\"b"])`,
         String.raw`:is(:nth-child(1 of .\31 0))`,
+        String.raw`:nth-child(2n of.a\:b)`,
     ])("%s", (selector) => {
         const parsed = parse(selector);
 
         expect(stringify(parsed)).toBe(selector);
+        expect(parse(stringify(parsed))).toStrictEqual(parsed);
+    });
+
+    it.each([
+        String.raw`:nth-child(1 \6f f .a\)b)`,
+        String.raw`:nth-child(2n \6f\66  .a\29 :is\28 .b)`,
+        String.raw`:nth-last-child(2n\ of .a\))`,
+        String.raw`:nth-child(\( of .a\))`,
+    ])("keeps the selector inside the argument: %s", (selector) => {
+        const parsed = parse(selector);
+
         expect(parse(stringify(parsed))).toStrictEqual(parsed);
     });
 });

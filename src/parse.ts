@@ -119,18 +119,22 @@ export const stripQuotesFromPseudos: Set<string> = new Set([
 /** Pseudo-classes that accept a selector list, eg. `:nth-child(2n of .a)`. */
 const pseudosWithOfSelector = new Set(["nth-child", "nth-last-child"]);
 
+// `of` ends at a character that can't be a part of a name, as in `of.a`.
+const reBeforeOf = /^[^"'()[\]]*?(?=[\t\n\f\r ]of(?![\w\u0080-\uFFFF-]))/i;
+
 /**
  * Finds the `of S` part of a pseudo-class argument. `S` is a selector, so its
  * escapes have to stay: `.a\:b` and `.a:b` are different selectors.
  * @param name Name of the pseudo-class.
- * @param data Argument of the pseudo-class.
- * @returns Index of the `of S` part, or the length of `data` without one.
+ * @param data Argument of the pseudo-class, with no escapes before `S`.
+ * @returns Index of the whitespace before `of`, or the length of `data`.
  */
 export function getOfSelectorIndex(name: string, data: string): number {
-    const formula = pseudosWithOfSelector.has(name)
-        ? /^[^"'()[\]]*?(?=\sof\s)/i.exec(data)
-        : null;
-    return formula ? formula[0].length : data.length;
+    return (
+        (pseudosWithOfSelector.has(name)
+            ? reBeforeOf.exec(data)?.[0].length
+            : undefined) ?? data.length
+    );
 }
 
 function funescape(_: string, escaped: string, escapedWhitespace?: string) {
@@ -165,6 +169,30 @@ function unescapeCSS(cssString: string) {
 
     // oxlint-disable-next-line unicorn/prefer-string-replace-all -- The pattern is global, and `replace` is faster here.
     return cssString.replace(reEscape, funescape);
+}
+
+/**
+ * Unescapes the argument of a pseudo-class, except for a selector after `of`.
+ * `of` is looked up in the unescaped argument, where `stringify` finds it too.
+ * @param name Name of the pseudo-class.
+ * @param argument Argument of the pseudo-class.
+ * @returns The data of the pseudo-class.
+ */
+function unescapePseudoArgument(name: string, argument: string): string {
+    const unescaped = unescapeCSS(argument);
+    const ofIndex = getOfSelectorIndex(name, unescaped);
+
+    if (ofIndex === unescaped.length) return unescaped;
+
+    const selectorIndex = ofIndex + " of".length;
+    let rawIndex = selectorIndex;
+
+    for (const match of argument.matchAll(reEscape)) {
+        if (match.index >= rawIndex) break;
+        rawIndex += match[0].length - unescapeCSS(match[0]).length;
+    }
+
+    return unescaped.slice(0, selectorIndex) + argument.slice(rawIndex);
 }
 
 /**
@@ -577,15 +605,13 @@ export function parse(selector: string): Selector[][] {
                     } else {
                         data = readValueWithParenthesis();
                         const quot = data.charCodeAt(0);
-                        const ofIndex = getOfSelectorIndex(name, data);
 
                         data =
                             stripQuotesFromPseudos.has(name) &&
                             quot === data.charCodeAt(data.length - 1) &&
                             isQuote(quot)
                                 ? unescapeCSSString(data.slice(1, -1))
-                                : unescapeCSS(data.slice(0, ofIndex)) +
-                                  data.slice(ofIndex);
+                                : unescapePseudoArgument(name, data);
                     }
                 }
 
