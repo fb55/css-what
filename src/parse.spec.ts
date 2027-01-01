@@ -103,6 +103,10 @@ describe("Parse", () => {
         );
     });
 
+    it("should not allow an extra parenthesis after a quoted argument", () => {
+        expect(() => parse(':contains("("))')).toThrow("Unmatched selector: )");
+    });
+
     it("should not start a name with an opening parenthesis", () => {
         expect(() => parse("ns|(x")).toThrow("Expected name, found |(x");
         expect(parse(String.raw`ns|\(x`)).toStrictEqual([
