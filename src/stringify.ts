@@ -1,5 +1,15 @@
-import { attributeActionPrefixes, stripQuotesFromPseudos } from "./parse.js";
-import { AttributeAction, type Selector, SelectorType } from "./types.js";
+import {
+    argumentSources,
+    attributeActionPrefixes,
+    stripQuotesFromPseudos,
+} from "./parse.js";
+import {
+    AttributeAction,
+    type PseudoElement,
+    type PseudoSelector,
+    type Selector,
+    SelectorType,
+} from "./types.js";
 
 const attribValueChars = ["\\", '"'];
 const pseudoValueChars = [...attribValueChars, "(", ")"];
@@ -149,11 +159,18 @@ function stringifyToken(
             return `::${escapeName(token.name, charsToEscapeInName)}${
                 token.data === null
                     ? ""
-                    : `(${escapeName(token.data, charsToEscapeInPseudoValue)})`
+                    : `(${getArgumentSource(token) ?? escapeName(token.data, charsToEscapeInPseudoValue)})`
             }`;
         }
 
         case SelectorType.Pseudo: {
+            if (!stripQuotesFromPseudos.has(token.name)) {
+                const source = getArgumentSource(token);
+                if (source !== undefined) {
+                    return `:${escapeName(token.name, charsToEscapeInName)}(${source})`;
+                }
+            }
+
             /*
              * The parser drops matching quotes around a `:contains()`
              * argument. `"` is always escaped; escape a leading `'` too.
@@ -219,6 +236,17 @@ function stringifyToken(
             }]`;
         }
     }
+}
+
+/**
+ * The argument of a parsed token as it was written, unless it was changed.
+ * @param token Token to look up.
+ */
+function getArgumentSource(
+    token: PseudoElement | PseudoSelector,
+): string | undefined {
+    const argument = argumentSources.get(token);
+    return argument?.data === token.data ? argument.source : undefined;
 }
 
 function getNamespacedName(token: {
