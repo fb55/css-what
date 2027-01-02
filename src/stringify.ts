@@ -1,4 +1,9 @@
-import { attributeActionPrefixes, stripQuotesFromPseudos } from "./parse.js";
+import {
+    attributeActionPrefixes,
+    findClosingParenthesis,
+    hasOfSelector,
+    stripQuotesFromPseudos,
+} from "./parse.js";
 import { AttributeAction, type Selector, SelectorType } from "./types.js";
 
 const attribValueChars = ["\\", '"'];
@@ -154,6 +159,21 @@ function stringifyToken(
         }
 
         case SelectorType.Pseudo: {
+            if (
+                typeof token.data === "string" &&
+                pseudosWithNumericArguments.has(token.name)
+            ) {
+                const { name, data } = token;
+                // A selector after `of` still has its escapes.
+                const argument =
+                    hasOfSelector(name, data) &&
+                    findClosingParenthesis(`${data})`, 0) === data.length
+                        ? data
+                        : escapeName(data, charsToEscapeInPseudoValue, false);
+
+                return `:${name}(${argument})`;
+            }
+
             /*
              * The parser drops matching quotes around a `:contains()`
              * argument. `"` is always escaped; escape a leading `'` too.
@@ -171,10 +191,7 @@ function stringifyToken(
                         }${escapeName(
                             token.data,
                             charsToEscapeInPseudoValue,
-                            !(
-                                pseudosWithNumericArguments.has(token.name) ||
-                                stripQuotesFromPseudos.has(token.name)
-                            ),
+                            !stripQuotesFromPseudos.has(token.name),
                         )})`
                       : "("
             }`;

@@ -124,6 +124,47 @@ describe("Stringify pseudo-class arguments", () => {
     );
 });
 
+describe("Stringify the selector of :nth-child(An+B of S)", () => {
+    it.each([
+        ":nth-child(2n+1 of :not(.a), p)",
+        String.raw`:nth-child(even of .md\:flex)`,
+        String.raw`:nth-last-child(1 OF [title="a\"b"])`,
+        String.raw`:is(:nth-child(1 of .\31 0))`,
+        ":nth-child(2/*(*/ of .a/*)*/)",
+        String.raw`:nth-child(\\6e)`,
+    ])("%s", (selector) => {
+        expect(stringify(parse(selector))).toBe(selector);
+    });
+
+    it.each([
+        String.raw`:nth-child(1 \6f f .a\)b)`,
+        String.raw`:nth-child(2n \6f\66  .a\29 :is\28 .b)`,
+        String.raw`:nth-last-child(2n\ of .a\))`,
+        String.raw`:nth-child(\( of .a\))`,
+        String.raw`:nth-child(2n of.a\:b)`,
+    ])("keeps the selector inside the argument: %s", (selector) => {
+        const parsed = parse(selector);
+
+        expect(parse(stringify(parsed))).toStrictEqual(parsed);
+    });
+
+    it("escapes the argument of a hand-built token", () => {
+        const selector: Selector[][] = [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "nth-child",
+                    data: "1 of .a) :is(.b",
+                },
+            ],
+        ];
+
+        expect(stringify(selector)).toBe(
+            String.raw`:nth-child(1 of .a\) :is\(.b)`,
+        );
+    });
+});
+
 describe("Stringify quoted attribute values", () => {
     it.each(['[data-id="123"]', '[tabindex="-1"]', '[data-sign="-"]'])(
         "does not apply identifier digit/hyphen escaping to %s",

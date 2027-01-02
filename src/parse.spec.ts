@@ -256,3 +256,47 @@ describe("Hex escapes followed by other whitespace", () => {
         expect(() => parse(".\\4A\v")).toThrow("Unmatched selector");
     });
 });
+
+describe("The selector of :nth-child(An+B of S)", () => {
+    it.each([
+        [
+            String.raw`:nth-child(2n of .md\:flex)`,
+            "nth-child",
+            String.raw`2n of .md\:flex`,
+        ],
+        [
+            String.raw`:nth-last-child(1 OF [title="a\"b"])`,
+            "nth-last-child",
+            String.raw`1 OF [title="a\"b"]`,
+        ],
+        [String.raw`:nth-child(2\6e)`, "nth-child", "2n"],
+        [
+            String.raw`:nth-child(2n \6f f .a\29 :is\28 .b)`,
+            "nth-child",
+            String.raw`2n of .a\29 :is\28 .b`,
+        ],
+        [
+            String.raw`:nth-child(2n\ of .a\:b)`,
+            "nth-child",
+            String.raw`2n\ of .a\:b`,
+        ],
+        [
+            String.raw`:nth-child(2n of.a\:b)`,
+            "nth-child",
+            String.raw`2n of .a\:b`,
+        ],
+        [
+            String.raw`:nth-child(2\6e/* c */OF.a\:b)`,
+            "nth-child",
+            String.raw`2n OF .a\:b`,
+        ],
+        [":nth-child(2n of.a)", "nth-child", "2n of .a"],
+        [String.raw`:nth-child(2n of\66)`, "nth-child", "2n off"],
+        [String.raw`:lang(a\:b)`, "lang", "a:b"],
+        [String.raw`:contains(1 of \(2\))`, "contains", "1 of (2)"],
+    ])("should only keep escapes in a selector: %s", (selector, name, data) => {
+        expect(parse(selector)).toStrictEqual([
+            [{ type: SelectorType.Pseudo, name, data }],
+        ]);
+    });
+});
