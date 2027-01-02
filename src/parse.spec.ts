@@ -41,6 +41,7 @@ const invalid = [
     ["/*/", "Comment was not terminated"],
 ];
 
+// oxlint-disable-next-line max-lines-per-function -- The suite holds all tests of the parser.
 describe("Parse", () => {
     it.each(tests)("%s", (selector, expected) => {
         expect(parse(selector)).toStrictEqual(expected);
@@ -104,6 +105,7 @@ describe("Parse", () => {
         let levels = 0;
 
         while (
+            // oxlint-disable-next-line vitest/no-conditional-in-test -- Walks down the parsed levels.
             token.type === SelectorType.Pseudo &&
             Array.isArray(token.data)
         ) {
@@ -120,7 +122,8 @@ describe("Parse", () => {
     });
 
     it("should report unclosed deeply nested pseudo-selectors", () => {
-        const selector = `:not(${":has(".repeat(100_000)}a`;
+        const depth = 100_000;
+        const selector = `:not(${":has(".repeat(depth)}a`;
 
         expect(() => parse(selector)).toThrow(
             `Missing closing parenthesis in :has (${selector})`,
