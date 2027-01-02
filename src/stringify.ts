@@ -70,6 +70,7 @@ const pseudosWithNumericArguments = new Set([
  * @param selector Selector to stringify.
  * @returns The selector as CSS.
  */
+// oxlint-disable-next-line max-statements -- One loop walks the nested selectors without recursion.
 export function stringify(selector: Selector[][]): string {
     let result = "";
     // Nested selectors (eg. in `:is(…)`) are added to this stack.
@@ -109,7 +110,7 @@ export function stringify(selector: Selector[][]): string {
     return result;
 }
 
-// oxlint-disable-next-line complexity, max-statements, max-lines-per-function -- One case per token type.
+// oxlint-disable-next-line complexity, max-statements, max-lines-per-function, typescript/consistent-return -- One case per token type; TypeScript checks that none is missing.
 function stringifyToken(
     token: Selector,
     index: number,
@@ -193,6 +194,7 @@ function stringifyToken(
                 token.name === "id" &&
                 token.action === AttributeAction.Equals &&
                 token.ignoreCase === "quirks" &&
+                // oxlint-disable-next-line typescript/strict-boolean-expressions -- An empty namespace means none, as `null` does.
                 !token.namespace
             ) {
                 return `#${escapeName(token.value, charsToEscapeInName)}`;
@@ -201,6 +203,7 @@ function stringifyToken(
                 token.name === "class" &&
                 token.action === AttributeAction.Element &&
                 token.ignoreCase === "quirks" &&
+                // oxlint-disable-next-line typescript/strict-boolean-expressions -- An empty namespace means none, as `null` does.
                 !token.namespace
             ) {
                 return `.${escapeName(token.value, charsToEscapeInName)}`;
@@ -248,8 +251,9 @@ function getNamespace(namespace: string | null): string {
 }
 
 // These identifiers are safe in all three escaping contexts.
-const simpleName = /^[a-zA-Z_][\w-]*$/;
+const simpleName = /^[a-zA-Z_][\w-]*$/u;
 
+// oxlint-disable-next-line max-statements -- One loop reads the name, with its state in locals.
 function escapeName(
     name: string,
     charsToEscape: Set<number>,

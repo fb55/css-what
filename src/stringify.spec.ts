@@ -16,6 +16,7 @@ describe("Stringify & re-parse", () => {
     });
 
     describe("Collected Selectors (qwery, sizzle, nwmatcher)", () => {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The saved selectors hold known tokens.
         it.each(Object.entries(out as Record<string, Selector[][]>))(
             "%s",
             (_selector, expected) => {
