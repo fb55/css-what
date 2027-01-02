@@ -193,7 +193,7 @@ function unescapeArgument(name: string, argument: string): string {
     let formula = "";
 
     for (const { 0: part, index } of argument.matchAll(reArgumentPart)) {
-        // A comment is white space. `parse` counts a parenthesis in it, so that stays.
+        // Normalize comments only when that preserves the parsed argument.
         const text = /^\/\*[^()]*$/u.test(part) ? " " : unescapeCSS(part);
 
         if (text.toLowerCase() === "of") {
