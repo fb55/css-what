@@ -1,6 +1,7 @@
 import {
     attributeActionPrefixes,
-    getOfSelectorIndex,
+    findClosingParenthesis,
+    hasOfSelector,
     stripQuotesFromPseudos,
 } from "./parse.js";
 import { AttributeAction, type Selector, SelectorType } from "./types.js";
@@ -158,15 +159,25 @@ function stringifyToken(
         }
 
         case SelectorType.Pseudo: {
+            if (
+                typeof token.data === "string" &&
+                pseudosWithNumericArguments.has(token.name)
+            ) {
+                const { name, data } = token;
+                // A selector after `of` still has its escapes.
+                const argument =
+                    hasOfSelector(name, data) &&
+                    findClosingParenthesis(`${data})`, 0) === data.length
+                        ? data
+                        : escapeName(data, charsToEscapeInPseudoValue, false);
+
+                return `:${name}(${argument})`;
+            }
+
             /*
              * The parser drops matching quotes around a `:contains()`
              * argument. `"` is always escaped; escape a leading `'` too.
-             * The selector in `:nth-child(2n of S)` is written as it is.
              */
-            const ofIndex =
-                typeof token.data === "string"
-                    ? getOfSelectorIndex(token.name, token.data)
-                    : 0;
             return `:${escapeName(token.name, charsToEscapeInName)}${
                 token.data === null
                     ? ""
@@ -178,13 +189,10 @@ function stringifyToken(
                                 ? "\\"
                                 : ""
                         }${escapeName(
-                            token.data.slice(0, ofIndex),
+                            token.data,
                             charsToEscapeInPseudoValue,
-                            !(
-                                pseudosWithNumericArguments.has(token.name) ||
-                                stripQuotesFromPseudos.has(token.name)
-                            ),
-                        )}${token.data.slice(ofIndex)})`
+                            !stripQuotesFromPseudos.has(token.name),
+                        )})`
                       : "("
             }`;
         }

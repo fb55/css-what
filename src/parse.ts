@@ -119,24 +119,17 @@ export const stripQuotesFromPseudos: Set<string> = new Set([
     "icontains",
 ]);
 
-/** Pseudo-classes that accept a selector list, eg. `:nth-child(2n of .a)`. */
-const pseudosWithOfSelector = new Set(["nth-child", "nth-last-child"]);
-
-// `of` ends at a character that can't be a part of a name, as in `of.a`.
-const reBeforeOf = /^[^"'()[\]]*?(?=[\t\n\f\r ]of(?![\w\u0080-\uFFFF-]))/i;
-
 /**
- * Finds the `of S` part of a pseudo-class argument. `S` is a selector, so its
- * escapes have to stay: `.a\:b` and `.a:b` are different selectors.
+ * Checks for the word `of`, as in `:nth-child(An+B of S)`.
+ * TODO(next major): Hand over `S` as parsed tokens, then nobody has to look for it.
  * @param name Name of the pseudo-class.
- * @param data Argument of the pseudo-class, with no escapes before `S`.
- * @returns Index of the whitespace before `of`, or the length of `data`.
+ * @param data Argument of the pseudo-class, without escapes in `An+B of`.
+ * @returns Whether `data` has the word.
  */
-export function getOfSelectorIndex(name: string, data: string): number {
+export function hasOfSelector(name: string, data: string): boolean {
     return (
-        (pseudosWithOfSelector.has(name)
-            ? reBeforeOf.exec(data)?.[0].length
-            : undefined) ?? data.length
+        (name === "nth-child" || name === "nth-last-child") &&
+        /\bof\b/iu.test(data)
     );
 }
 
@@ -179,27 +172,43 @@ function unescapeCSS(cssString: string) {
 }
 
 /**
- * Unescapes the argument of a pseudo-class, except for a selector after `of`.
- * `of` is looked up in the unescaped argument, where `stringify` finds it too.
- * @param name Name of the pseudo-class.
- * @param argument Argument of the pseudo-class.
- * @returns The data of the pseudo-class.
+ * A comment, a name with its escapes, or any other character. The `$` keeps the
+ * time linear.
  */
-function unescapePseudoArgument(name: string, argument: string): string {
+const reArgumentPart = new RegExp(
+    String.raw`/\*[^]*?(?:\*/|$)|(?:${reEscape.source}|[\w\u{80}-\u{10FFFF}-])+|[^]`,
+    "giu",
+);
+
+/**
+ * Decodes the argument of a pseudo-class. In `An+B of S`, `S` is a selector, so
+ * its escapes have to stay: `.a\:b` and `.a:b` are different selectors.
+ * @param name Name of the pseudo-class.
+ * @param argument Argument as written.
+ * @returns The decoded argument, with `S` as written.
+ */
+function unescapeArgument(name: string, argument: string): string {
     const unescaped = unescapeCSS(argument);
-    const ofIndex = getOfSelectorIndex(name, unescaped);
+    if (!hasOfSelector(name, unescaped)) return unescaped;
 
-    if (ofIndex === unescaped.length) return unescaped;
+    let formula = "";
 
-    const selectorIndex = ofIndex + " of".length;
-    let rawIndex = selectorIndex;
+    for (const { 0: part, index } of argument.matchAll(reArgumentPart)) {
+        // A comment is white space. `parse` counts a parenthesis in it, so that stays.
+        const text = /^\/\*[^()]*$/u.test(part) ? " " : unescapeCSS(part);
 
-    for (const match of argument.matchAll(reEscape)) {
-        if (match.index >= rawIndex) break;
-        rawIndex += match[0].length - unescapeCSS(match[0]).length;
+        if (text.toLowerCase() === "of") {
+            const selector = argument.slice(index + part.length);
+
+            return /^(?:[\dn\s+-]|even|odd)*$/iu.test(formula)
+                ? `${formula}${text}${/^\s/u.test(selector) ? "" : " "}${selector}`
+                : argument;
+        }
+
+        formula += text;
     }
 
-    return unescaped.slice(0, selectorIndex) + argument.slice(rawIndex);
+    return argument;
 }
 
 /**
@@ -233,6 +242,31 @@ function isWhitespace(c: number): boolean {
         c === CharCode.FormFeed ||
         c === CharCode.CarriageReturn
     );
+}
+
+/**
+ * Finds the `)` that ends an argument.
+ * @param text Text to search.
+ * @param start Index after the `(` of the argument.
+ * @returns Index of the `)`, or -1 if there is none.
+ */
+export function findClosingParenthesis(text: string, start: number): number {
+    let depth = 1;
+
+    for (let index = start; index < text.length; index++) {
+        const code = text.charCodeAt(index);
+
+        if (code === CharCode.BackSlash) {
+            // Skip next character
+            index++;
+        } else if (code === CharCode.LeftParenthesis) {
+            depth++;
+        } else if (code === CharCode.RightParenthesis && --depth === 0) {
+            return index;
+        }
+    }
+
+    return -1;
 }
 
 /**
@@ -283,39 +317,11 @@ export function parse(selector: string): Selector[][] {
         }
     }
 
-    // oxlint-disable-next-line max-statements -- The scan handles escapes and balances nested parentheses.
     function readValueWithParenthesis(): string {
-        selectorIndex += 1;
-        const start = selectorIndex;
-
-        for (
-            let counter = 1;
-            selectorIndex < selector.length;
-            selectorIndex++
-        ) {
-            switch (selector.charCodeAt(selectorIndex)) {
-                case CharCode.BackSlash: {
-                    // Skip next character
-                    selectorIndex += 1;
-                    break;
-                }
-                case CharCode.LeftParenthesis: {
-                    counter += 1;
-                    break;
-                }
-                case CharCode.RightParenthesis: {
-                    counter -= 1;
-
-                    if (counter === 0) {
-                        return selector.slice(start, selectorIndex++);
-                    }
-
-                    break;
-                }
-            }
-        }
-
-        throw new Error("Parenthesis not matched");
+        const start = ++selectorIndex;
+        selectorIndex = findClosingParenthesis(selector, start);
+        if (selectorIndex === -1) throw new Error("Parenthesis not matched");
+        return selector.slice(start, selectorIndex++);
     }
 
     function addTraversal(type: TraversalType) {
@@ -617,12 +623,16 @@ export function parse(selector: string): Selector[][] {
                         data = readValueWithParenthesis();
                         const quot = data.charCodeAt(0);
 
-                        data =
-                            stripQuotesFromPseudos.has(name) &&
+                        if (
+                            isQuote(quot) &&
                             quot === data.charCodeAt(data.length - 1) &&
-                            isQuote(quot)
-                                ? unescapeCSSString(data.slice(1, -1))
-                                : unescapePseudoArgument(name, data);
+                            stripQuotesFromPseudos.has(name)
+                        ) {
+                            data = unescapeCSSString(data.slice(1, -1));
+                        } else if (/\\|of/iu.test(data)) {
+                            // Without an escape or `of`, it is decoded already.
+                            data = unescapeArgument(name, data);
+                        }
                     }
                 }
 

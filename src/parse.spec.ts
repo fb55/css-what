@@ -278,15 +278,22 @@ describe("The selector of :nth-child(An+B of S)", () => {
         [
             String.raw`:nth-child(2n\ of .a\:b)`,
             "nth-child",
-            String.raw`2n of .a\:b`,
+            String.raw`2n\ of .a\:b`,
         ],
         [
             String.raw`:nth-child(2n of.a\:b)`,
             "nth-child",
-            String.raw`2n of.a\:b`,
+            String.raw`2n of .a\:b`,
         ],
+        [
+            String.raw`:nth-child(2\6e/* c */OF.a\:b)`,
+            "nth-child",
+            String.raw`2n OF .a\:b`,
+        ],
+        [":nth-child(2n of.a)", "nth-child", "2n of .a"],
         [String.raw`:nth-child(2n of\66)`, "nth-child", "2n off"],
         [String.raw`:lang(a\:b)`, "lang", "a:b"],
+        [String.raw`:contains(1 of \(2\))`, "contains", "1 of (2)"],
     ])("should only keep escapes in a selector: %s", (selector, name, data) => {
         expect(parse(selector)).toStrictEqual([
             [{ type: SelectorType.Pseudo, name, data }],

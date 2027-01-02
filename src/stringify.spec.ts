@@ -126,17 +126,14 @@ describe("Stringify pseudo-class arguments", () => {
 
 describe("Stringify the selector of :nth-child(An+B of S)", () => {
     it.each([
-        ":nth-child(2n of .a)",
         ":nth-child(2n+1 of :not(.a), p)",
         String.raw`:nth-child(even of .md\:flex)`,
         String.raw`:nth-last-child(1 OF [title="a\"b"])`,
         String.raw`:is(:nth-child(1 of .\31 0))`,
-        String.raw`:nth-child(2n of.a\:b)`,
+        ":nth-child(2/*(*/ of .a/*)*/)",
+        String.raw`:nth-child(\\6e)`,
     ])("%s", (selector) => {
-        const parsed = parse(selector);
-
-        expect(stringify(parsed)).toBe(selector);
-        expect(parse(stringify(parsed))).toStrictEqual(parsed);
+        expect(stringify(parse(selector))).toBe(selector);
     });
 
     it.each([
@@ -144,10 +141,27 @@ describe("Stringify the selector of :nth-child(An+B of S)", () => {
         String.raw`:nth-child(2n \6f\66  .a\29 :is\28 .b)`,
         String.raw`:nth-last-child(2n\ of .a\))`,
         String.raw`:nth-child(\( of .a\))`,
+        String.raw`:nth-child(2n of.a\:b)`,
     ])("keeps the selector inside the argument: %s", (selector) => {
         const parsed = parse(selector);
 
         expect(parse(stringify(parsed))).toStrictEqual(parsed);
+    });
+
+    it("escapes the argument of a hand-built token", () => {
+        const selector: Selector[][] = [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "nth-child",
+                    data: "1 of .a) :is(.b",
+                },
+            ],
+        ];
+
+        expect(stringify(selector)).toBe(
+            String.raw`:nth-child(1 of .a\) :is\(.b)`,
+        );
     });
 });
 
