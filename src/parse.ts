@@ -62,8 +62,8 @@ for (const [action, prefix] of attributeActionPrefixes) {
     if (prefix) actionTypes.set(prefix.charCodeAt(0), action);
 }
 
-// Pseudos, whose data property is parsed as well.
-const unpackPseudos = new Set([
+/** Pseudos, whose data property is parsed as well. */
+export const unpackPseudos: Set<string> = new Set([
     "has",
     "not",
     "matches",
@@ -148,7 +148,12 @@ function funescape(
     return String.fromCodePoint(codePoint);
 }
 
-function unescapeCSS(cssString: string) {
+/**
+ * Decodes the CSS escapes in `cssString`.
+ * @param cssString Text as written in a selector.
+ * @returns The decoded text.
+ */
+export function unescapeCSS(cssString: string): string {
     if (!cssString.includes("\\")) {
         return cssString;
     }
