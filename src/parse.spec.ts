@@ -94,9 +94,11 @@ describe("Parse", () => {
 
         const [tokens] = parse("[a][a=b][a~=b][a^=b][a$=b][a*=b][a!=b][a|=b]");
 
-        expect(
-            tokens.map((token) => "action" in token && token.action).join(" "),
-        ).toBe("exists equals element start end any not hyphen");
+        expect(tokens).toMatchObject(
+            "exists equals element start end any not hyphen"
+                .split(" ")
+                .map((action) => ({ action })),
+        );
     });
 
     it("should parse deeply nested pseudo-selectors", () => {
