@@ -37,6 +37,7 @@ const reRestOfName = String.raw`(?:${reEscape}|[\w\u0080-\uFFFF-]+)*`;
 const reUrl = String.raw`(?:\\?u|\\0{0,4}[57]5${reSpace})(?:\\?r|\\0{0,4}[57]2${reSpace})(?:\\?l|\\0{0,4}[46]c${reSpace})`;
 
 /** The CSS tokens that decide where a selector in a list ends. */
+// oxlint-disable-next-line require-unicode-regexp -- `[\u0080-\uFFFF]` with `u` stops matching non-BMP characters, and the strict parser also reads one UTF-16 code unit at a time.
 const reToken = new RegExp(
     [
         // Comment
@@ -64,6 +65,7 @@ const reToken = new RegExp(
 function insertLists(parsed: Selector[][], nested: Selector[][][]): void {
     const pending = parsed.flat();
 
+    // oxlint-disable-next-line no-magic-numbers -- Runs until no list is left.
     while (nested.length > 0) {
         const token = pending.pop();
 
@@ -95,6 +97,7 @@ function createList(start: number): List {
 function endSelector(list: List, selector: string, end: number): void {
     const { nested, start, text } = list;
     list.nested = [];
+    // oxlint-disable-next-line no-magic-numbers -- Skips the comma or parenthesis.
     list.start = end + 1;
     list.text = "";
 
@@ -108,15 +111,15 @@ function endSelector(list: List, selector: string, end: number): void {
 }
 
 function openBlock(outer: Block, match: RegExpExecArray): Block {
-    const { 0: token, 1: pseudo = "", index, input } = match;
-    const end = index + token.length;
+    const [token, pseudo = ""] = match;
+    const end = match.index + token.length;
     // Without its first colon, so that a pseudo-element keeps one.
-    const name = unescapeCSS(pseudo).slice(1).toLowerCase();
+    const name = unescapeCSS(pseudo).replace(":", "").toLowerCase();
     const hasSelectors = outer.hasSelectors && unpackPseudos.has(name);
     const isForgiving = hasSelectors && (name === "is" || name === "where");
 
     if (isForgiving) {
-        outer.list.text += input.slice(outer.list.start, end) + REFERENCE;
+        outer.list.text += match.input.slice(outer.list.start, end) + REFERENCE;
     }
 
     let closer = ")";
@@ -150,6 +153,7 @@ function closeBlock(block: Block, outer: Block, match: RegExpExecArray): Block {
  * @returns The selectors, as from the strict parser.
  */
 function parseForgiving(selector: string): Selector[][] {
+    // oxlint-disable-next-line no-magic-numbers -- Index of the first character.
     const list = createList(0);
     let block: Block = {
         closer: "",
@@ -159,7 +163,7 @@ function parseForgiving(selector: string): Selector[][] {
     };
 
     for (const match of selector.matchAll(reToken)) {
-        const { 0: token, 1: pseudo, index } = match;
+        const [token, pseudo] = match;
 
         // After a pseudo's name, the parenthesis is the only other character.
         if (pseudo ? token !== pseudo : "([{".includes(token)) {
@@ -167,13 +171,14 @@ function parseForgiving(selector: string): Selector[][] {
         } else if (token === block.closer && block.outer) {
             block = closeBlock(block, block.outer, match);
         } else if (token === "," && block.isForgiving) {
-            endSelector(block.list, selector, index);
+            endSelector(block.list, selector, match.index);
         }
     }
 
     if (!block.outer) endSelector(list, selector, selector.length);
 
     // Use the strict parser when a block stays open or the outer selector fails.
+    // oxlint-disable-next-line no-magic-numbers -- Checks for an empty list.
     return list.selectors.length > 0 ? list.selectors : parseStrict(selector);
 }
 

@@ -173,6 +173,7 @@ describe("Parse", () => {
     });
 });
 
+// oxlint-disable-next-line max-lines-per-function -- The suite holds all tests of forgiving selector lists.
 describe("Forgiving selector lists", () => {
     const options = { forgiving: true };
 
