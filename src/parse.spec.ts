@@ -125,6 +125,9 @@ describe("Parse", () => {
     });
 
     it.each([
+        ["a[rel=external/* outbound */]", "a[rel=external]"],
+        ["[rel=external/**/i]", "[rel=external i]"],
+        ['[/**/rel /**/ = /**/ "x/*y*/" /**/ i/**/]', '[rel="x/*y*/" i]'],
         ["a /* c */ b", "a b"],
         ["a > /* c */ b/* c */ c", "a > b c"],
     ])(

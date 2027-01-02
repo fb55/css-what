@@ -250,6 +250,14 @@ export function parse(selector: string): Selector[][] {
         }
     }
 
+    function stripAttributeWhitespace(offset: number) {
+        stripWhitespace(offset);
+        while (selector.startsWith("/*", selectorIndex)) {
+            skipComment();
+            stripWhitespace(0);
+        }
+    }
+
     // oxlint-disable-next-line max-statements -- The scan handles escapes and balances nested parentheses.
     function readValueWithParenthesis(): string {
         selectorIndex += 1;
@@ -383,7 +391,7 @@ export function parse(selector: string): Selector[][] {
                 break;
             }
             case CharCode.LeftSquareBracket: {
-                stripWhitespace(1);
+                stripAttributeWhitespace(1);
 
                 // Determine attribute name and namespace
 
@@ -415,7 +423,7 @@ export function parse(selector: string): Selector[][] {
                     name += `:${getName(1)}`;
                 }
 
-                stripWhitespace(0);
+                stripAttributeWhitespace(0);
 
                 // Determine comparison operation
 
@@ -434,12 +442,12 @@ export function parse(selector: string): Selector[][] {
                         throw new Error("Expected `=`");
                     }
 
-                    stripWhitespace(2);
+                    stripAttributeWhitespace(2);
                 } else if (
                     selector.charCodeAt(selectorIndex) === CharCode.Equal
                 ) {
                     action = AttributeAction.Equals;
-                    stripWhitespace(1);
+                    stripAttributeWhitespace(1);
                 }
 
                 // Determine value
@@ -478,6 +486,7 @@ export function parse(selector: string): Selector[][] {
                         while (
                             selectorIndex < selector.length &&
                             !isWhitespace(selector.charCodeAt(selectorIndex)) &&
+                            !selector.startsWith("/*", selectorIndex) &&
                             selector.charCodeAt(selectorIndex) !==
                                 CharCode.RightSquareBracket
                         ) {
@@ -494,7 +503,7 @@ export function parse(selector: string): Selector[][] {
                         );
                     }
 
-                    stripWhitespace(0);
+                    stripAttributeWhitespace(0);
 
                     // See if we have a force ignore flag
                     // oxlint-disable-next-line no-bitwise -- `| 0x20` lowercases an ASCII letter.
@@ -502,12 +511,12 @@ export function parse(selector: string): Selector[][] {
                         // If the forceIgnore flag is set (either `i` or `s`), use that value
                         case CharCode.LowerI: {
                             ignoreCase = true;
-                            stripWhitespace(1);
+                            stripAttributeWhitespace(1);
                             break;
                         }
                         case CharCode.LowerS: {
                             ignoreCase = false;
-                            stripWhitespace(1);
+                            stripAttributeWhitespace(1);
                             break;
                         }
                     }
