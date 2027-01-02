@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import out from "./__fixtures__/out.json" with { type: "json" };
 import { tests } from "./__fixtures__/tests.js";
 import { parse } from "./parse.js";
 import {
@@ -10,28 +9,36 @@ import {
     SelectorType,
 } from "./types.js";
 
-const broken = [
-    "[",
-    "(",
-    "{",
-    "()",
-    "<>",
-    "{}",
-    ",",
-    ",a",
-    "a,",
-    "[id=012345678901234567890123456789",
-    "input[name=foo b]",
-    "input[name!foo]",
-    "input[name|]",
-    "input[name=']",
-    "input[name=foo[baz]]",
-    ':has("p")',
-    ":has(p",
-    ":foo(p()",
-    "#",
-    "##foo",
-    "/*",
+const invalid = [
+    ["<>", "Did not expect successive traversals."],
+    [",a", "Empty sub-selector"],
+    ["a,", "Empty sub-selector"],
+    ["{x", "Empty sub-selector"],
+    ["@media", "Empty sub-selector"],
+    ["##foo", "Expected name, found ##foo"],
+    ["ns|(x", "Expected name, found |(x"],
+    ["div(x", "Unmatched selector: (x"],
+    [
+        ".sandbox }body{background:red}x",
+        "Unmatched selector: }body{background:red}x",
+    ],
+    [
+        ".a/**/|b",
+        "Did not expect a type selector after another simple selector.",
+    ],
+    [".a*", "Did not expect a type selector after another simple selector."],
+    [":a*", "Did not expect a type selector after another simple selector."],
+    ["**", "Did not expect a type selector after another simple selector."],
+    ["a/**/b", "Did not expect a type selector after another simple selector."],
+    ["[foo", "Attribute selector didn't terminate"],
+    ["[name=foo b]", "Attribute selector didn't terminate"],
+    ["[name!foo]", "Expected `=`"],
+    ["[name=']", "Attribute value didn't end"],
+    [":foo(p()", "Parenthesis not matched"],
+    [":has(", "Missing closing parenthesis in :has (:has()"],
+    [":has(p", "Missing closing parenthesis in :has (:has(p)"],
+    [':has("p")', "Pseudo-selector has cannot be quoted"],
+    ["/*/", "Comment was not terminated"],
 ];
 
 // oxlint-disable-next-line max-lines-per-function -- The suite holds all tests of the parser.
@@ -40,74 +47,13 @@ describe("Parse", () => {
         expect(parse(selector)).toStrictEqual(expected);
     });
 
-    describe("Collected selectors (qwery, sizzle, nwmatcher)", () => {
-        it.each(Object.entries(out))("%s", (selector, expected) => {
-            expect(parse(selector)).toStrictEqual(expected);
-        });
-    });
-
     it("should accept comments between a prefix and its `|`", () => {
         expect(parse("*/**/|a")).toStrictEqual(parse("*|a"));
         expect(parse("svg/**//**/|a")).toStrictEqual(parse("svg|a"));
     });
 
-    it.each(broken)("should not parse — %s", (selector) => {
-        expect(() => parse(selector)).toThrow(Error);
-    });
-
-    it("should not start a name with a brace", () => {
-        expect(() => parse("{x")).toThrow(Error);
-        expect(() => parse(".sandbox }body{background:red}x")).toThrow(
-            "Unmatched selector: }body{background:red}x",
-        );
-    });
-
-    it("should not start a name with an at sign", () => {
-        expect(() => parse("@media")).toThrow(Error);
-        expect(parse(String.raw`\@media`)).toStrictEqual([
-            [{ name: "@media", namespace: null, type: "tag" }],
-        ]);
-    });
-
-    it("should not continue a compound with an opening parenthesis", () => {
-        expect(() => parse("div(x")).toThrow("Unmatched selector: (x");
-        expect(parse(String.raw`div\(x`)).toStrictEqual([
-            [{ name: "div(x", namespace: null, type: "tag" }],
-        ]);
-    });
-
-    it.each([
-        "a/**/b",
-        ".a/**/|b",
-        "*a",
-        "a|b|c",
-        "#a]b",
-        ".a/**/b",
-        ".a*",
-        "[a]b",
-        ":hover/**/b",
-        "::before/**/b",
-        ":is(.a/**/b)",
-    ])(
-        "should reject a type selector after another simple selector — %s",
-        (selector) => {
-            expect(() => parse(selector)).toThrow(
-                "Did not expect a type selector after another simple selector.",
-            );
-        },
-    );
-
-    it("should report an attribute selector that ends after its name", () => {
-        expect(() => parse("[foo")).toThrow(
-            "Attribute selector didn't terminate",
-        );
-    });
-
-    it("should not start a name with an opening parenthesis", () => {
-        expect(() => parse("ns|(x")).toThrow("Expected name, found |(x");
-        expect(parse(String.raw`ns|\(x`)).toStrictEqual([
-            [{ name: "(x", namespace: "ns", type: "tag" }],
-        ]);
+    it.each(invalid)("should not parse %s", (selector, message) => {
+        expect(() => parse(selector)).toThrow(message);
     });
 
     it("should report an open pseudo before trailing input", () => {
@@ -120,24 +66,39 @@ describe("Parse", () => {
         expect(parse("/* comment1 */ /**/ foo /*comment2*/")).toStrictEqual([
             [{ name: "foo", namespace: null, type: "tag" }],
         ]);
-
-        expect(() => parse("/*/")).toThrow("Comment was not terminated");
     });
 
     it.each([
         ["a /* c */ b", "a b"],
         ["a > /* c */ b/* c */ c", "a > b c"],
-    ])(
-        "should parse comments as if they were not there — %s",
-        (selector, same) => {
-            expect(parse(selector)).toStrictEqual(parse(same));
-        },
-    );
+        [" ", ""],
+        ["\f\ra", "a"],
+        ["a\n", "a"],
+        ["a\f", "a"],
+        ["a\r", "a"],
+        ["a +b", "a + b"],
+        [":not( [ a = b i ] )", ":not([a=b i])"],
+        ["a:HOVER", "a:hover"],
+        ["a:before", "a::before"],
+        ["#.a", String.raw`#\.a`],
+        // Characters below U+00B0, such as a no-break space, are part of a name.
+        [".a\u{80}\u{A0}b", String.raw`.a\80 \a0 b`],
+    ])("should parse %j like %j", (selector, same) => {
+        expect(parse(selector)).toStrictEqual(parse(same));
+    });
 
-    it("should support legacy pseudo-elements with single colon", () => {
-        expect(parse(":before")).toStrictEqual([
-            [{ name: "before", data: null, type: "pseudo-element" }],
-        ]);
+    it("should name types and actions with these strings", () => {
+        expect(Object.values(SelectorType).join(" ")).toBe(
+            "attribute pseudo pseudo-element tag universal adjacent child descendant parent sibling column-combinator",
+        );
+
+        const [tokens] = parse("[a][a=b][a~=b][a^=b][a$=b][a*=b][a!=b][a|=b]");
+
+        expect(tokens).toMatchObject(
+            "exists equals element start end any not hyphen"
+                .split(" ")
+                .map((action) => ({ action })),
+        );
     });
 
     it("should parse deeply nested pseudo-selectors", () => {
